@@ -432,6 +432,7 @@ class CrawlOps(BaseCrawlOps):
         delete_list: DeleteCrawlList,
         type_="crawl",
         user: User | None = None,
+        skip_deleting_replicas: bool = False,
     ) -> tuple[int, dict[UUID, dict[str, int]], list[str], bool]:
         """Delete a list of crawls by id for given org"""
 
@@ -440,7 +441,9 @@ class CrawlOps(BaseCrawlOps):
             cids_to_update,
             failure_crawl_ids,
             quota_reached,
-        ) = await super().delete_crawls(org, delete_list, type_, user)
+        ) = await super().delete_crawls(
+            org, delete_list, type_, user, skip_deleting_replicas
+        )
 
         for cid, cid_dict in cids_to_update.items():
             cid_size = cid_dict["size"]
