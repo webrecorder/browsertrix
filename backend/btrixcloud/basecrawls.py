@@ -451,7 +451,7 @@ class BaseCrawlOps:
         delete_list: DeleteCrawlList,
         type_: TYPE_CRAWL_TYPES,
         user: User | None = None,
-        kip_deleting_replicas: bool = False,
+        skip_per_file_replica_deletion: bool = False,
     ) -> tuple[int, dict[UUID, dict[str, int]], list[str], bool]:
         """Delete a list of crawls by id for given org"""
         cids_to_update: dict[UUID, dict[str, int]] = {}
@@ -475,7 +475,9 @@ class BaseCrawlOps:
                     await self.shutdown_crawl(crawl_id, org, graceful=False)
 
                 # Delete crawl files
-                crawl_size, file_failures = await self._delete_crawl_files(crawl, org)
+                crawl_size, file_failures = await self._delete_crawl_files(
+                    crawl, org, skip_per_file_replica_deletion
+                )
                 size += crawl_size
 
                 qa_file_failures = []
@@ -562,7 +564,7 @@ class BaseCrawlOps:
         self,
         crawl: BaseCrawl | QARun,
         org: Organization,
-        skip_deleting_replicas: bool = False,
+        skip_per_file_replica_deletion: bool = False,
     ) -> tuple[int, list[str]]:
         """Delete files associated with crawl from storage.
 
@@ -589,7 +591,7 @@ class BaseCrawlOps:
 
             # Schedule replica deletion regardless of primary deletion success
             # (replicas may still exist even if primary delete failed)
-            if not isinstance(crawl, QARun) and not skip_deleting_replicas:
+            if not isinstance(crawl, QARun) and not skip_per_file_replica_deletion:
                 await self.background_job_ops.create_delete_replica_jobs(
                     org, file_, crawl.id, crawl.type
                 )
@@ -1076,7 +1078,7 @@ class BaseCrawlOps:
         delete_list: DeleteCrawlList,
         org: Organization,
         user: User | None = None,
-        skip_deleting_replicas: bool = False,
+        skip_per_file_replica_deletion: bool = False,
     ) -> DeletedResponseQuota:
         """Delete uploaded crawls"""
         crawls: list[str] = []
@@ -1106,7 +1108,7 @@ class BaseCrawlOps:
         if crawls:
             crawl_delete_list = DeleteCrawlList(crawl_ids=crawls)
             deleted, cids_to_update, failures, quota_reached = await self.delete_crawls(
-                org, crawl_delete_list, "crawl", user, skip_deleting_replicas
+                org, crawl_delete_list, "crawl", user, skip_per_file_replica_deletion
             )
             deleted_count += deleted
 
@@ -1124,7 +1126,7 @@ class BaseCrawlOps:
         if uploads:
             upload_delete_list = DeleteCrawlList(crawl_ids=uploads)
             deleted, _, failures, quota_reached = await self.delete_crawls(
-                org, upload_delete_list, "upload", user, skip_deleting_replicas
+                org, upload_delete_list, "upload", user, skip_per_file_replica_deletion
             )
             deleted_count += deleted
 
