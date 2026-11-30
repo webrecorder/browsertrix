@@ -86,7 +86,7 @@ def test_rate_limited_scheduled_crawl(
 
     # Wait until a crawl completes (up to 20 minutes)
     attempts = 0
-    max_attempts = 120
+    max_attempts = 600
 
     while True:
         attempts += 1
@@ -107,7 +107,7 @@ def test_rate_limited_scheduled_crawl(
         ):
             break
 
-        time.sleep(10)
+        time.sleep(2)
 
     # Recheck workflow stats
     r = requests.get(
