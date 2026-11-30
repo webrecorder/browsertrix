@@ -2245,7 +2245,7 @@ class CrawlOperator(BaseOperator):
         except HTTPException:
             db_crawl = None
 
-        if not db_crawl or db_crawl.get("deleted"):
+        if not db_crawl or db_crawl.get("deleted") or db_crawl.get("deleting"):
             await self.k8s.delete_crawl_job(crawl.id)
             return
 
