@@ -12,8 +12,8 @@ curr_dir = os.path.dirname(os.path.realpath(__file__))
 
 logger: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
-# Every two minutes
-SCHEDULE = "*/2 * * * *"
+# Every three minutes
+SCHEDULE = "*/3 * * * *"
 
 # Pull address to echo server running on host from CI env var.
 # If not set, default to host.docker.internal (for local testing with
