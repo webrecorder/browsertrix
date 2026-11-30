@@ -40,7 +40,7 @@ def echo_server():
 
 
 @pytest.fixture(scope="session")
-def rl_config_id(admin_auth_headers, default_org_id):
+def rl_config_id(admin_auth_headers, default_org_id, echo_server):
     # Start crawl
     crawl_data = {
         "runNow": False,
@@ -81,6 +81,8 @@ def test_rate_limited_scheduled_crawl(
     data = r.json()
 
     assert data["schedule"] == SCHEDULE
+    assert data["crawlCount"] == 0
+    assert data["crawlAttemptCount"] == 0
 
     # Wait until a crawl completes (up to 20 minutes)
     attempts = 0
