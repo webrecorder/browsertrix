@@ -8,6 +8,12 @@ export enum AnalyticsTrackEvent {
    */
   PageView = "pageview",
   /**
+   * General
+   */
+  ClickCreateNew = "Click create new",
+  SaveForm = "Save form",
+  ExitFormWithoutSaving = "Exit form without saving",
+  /**
    * Collections
    */
   CopyShareCollectionLink = "Copy share collection link",
