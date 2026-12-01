@@ -14,15 +14,14 @@ import {
 import { pluralOfAddItems } from "@/plurals/add-items";
 import { CommonTab, OrgTab } from "@/routes";
 import { stringFor } from "@/strings/ui";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import { type Collection } from "@/types/collection";
 import type { ListArchivedItem } from "@/types/crawler";
+import { track } from "@/utils/analytics";
 import { isNotEqual } from "@/utils/is-not-equal";
 import slugifyStrict from "@/utils/slugify";
 
 import "@/features/collections/collection-name-input";
-
-import { AnalyticsTrackEvent } from "@/trackEvents";
-import { track } from "@/utils/analytics";
 
 export type AddItemsSuccessEvent = CustomEvent<{ collectionId: string }>;
 
