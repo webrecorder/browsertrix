@@ -119,7 +119,7 @@ import {
   type StorageSeedFile,
   type WorkflowParams,
 } from "@/types/workflow";
-import { track } from "@/utils/analytics";
+import { FeatureName, track } from "@/utils/analytics";
 import { isApiError, isApiErrorDetail } from "@/utils/api";
 import { unescapeCustomPrefix } from "@/utils/crawl-scope/unescapeCustomPrefix";
 import { urlPrefixToRegex } from "@/utils/crawl-scope/urlPrefixToRegex";
@@ -3440,6 +3440,8 @@ https://archiveweb.page/images/${"logo.svg"}`}
 
   private async onSubmit(event: SubmitEvent) {
     event.preventDefault();
+
+    track(AnalyticsTrackEvent.SaveForm, { feature_name: FeatureName.workflow });
 
     // Submitter may not exist if requesting submit from keyboard shortcuts
     if (event.submitter) {

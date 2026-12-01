@@ -16,11 +16,13 @@ import type { Dialog } from "@/components/ui/dialog";
 import { type SelectCrawlerChangeEvent } from "@/components/ui/select-crawler";
 import { type SelectCrawlerProxyChangeEvent } from "@/components/ui/select-crawler-proxy";
 import type { UrlInput } from "@/components/ui/url-input";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import {
   CrawlerChannelImage,
   type CrawlerChannel,
   type Proxy,
 } from "@/types/crawler";
+import { FeatureName, track } from "@/utils/analytics";
 import { isSocialMediaPlatform } from "@/utils/socialMediaPlatform";
 import { tw } from "@/utils/tailwind";
 
@@ -318,6 +320,10 @@ export class NewBrowserProfileDialog extends BtrixElement {
 
   private async onSubmit(event: SubmitEvent) {
     event.preventDefault();
+
+    track(AnalyticsTrackEvent.SaveForm, {
+      feature_name: FeatureName["browser-profile"],
+    });
 
     const form = event.target as HTMLFormElement;
 

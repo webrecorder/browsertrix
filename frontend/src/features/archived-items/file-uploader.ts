@@ -22,7 +22,9 @@ import orgUploadsContext from "@/context/org-uploads";
 import type { OrgUploadEventDetail } from "@/context/org-uploads/types";
 import type { BtrixTagsChangeEvent } from "@/features/archived-items/item-tags-input";
 import { type CollectionsChangeEvent } from "@/features/collections/collections-add";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import { DESCRIPTION_MAX_LENGTH } from "@/types/archivedItems";
+import { FeatureName, track } from "@/utils/analytics";
 import { maxLengthValidator } from "@/utils/form";
 
 export type FileUploaderRequestCloseEvent = CustomEvent<NonNullable<unknown>>;
@@ -159,6 +161,10 @@ export class FileUploader extends BtrixElement {
               'input[type="submit"]',
             )!;
             form.requestSubmit(submitInput);
+
+            track(AnalyticsTrackEvent.SaveForm, {
+              feature_name: FeatureName.upload,
+            });
           }}
         >
           ${msg("Upload")}

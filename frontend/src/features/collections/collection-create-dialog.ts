@@ -22,12 +22,14 @@ import type { Dialog } from "@/components/ui/dialog";
 import type { SelectCollectionAccess } from "@/features/collections/select-collection-access";
 import type { CollectionSavedEvent } from "@/pages/org/collection-detail/types";
 import { alerts } from "@/strings/collections/alerts";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import {
   COLLECTION_CAPTION_MAX_LENGTH,
   COLLECTION_NAME_MAX_LENGTH,
   CollectionAccess,
   type Collection,
 } from "@/types/collection";
+import { FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 import { formValidator, maxLengthValidator } from "@/utils/form";
 import slugifyStrict from "@/utils/slugify";
@@ -104,6 +106,10 @@ export class CollectionCreateDialog extends BtrixElement {
               'input[type="submit"]',
             );
             form.requestSubmit(submitInput);
+
+            track(AnalyticsTrackEvent.SaveForm, {
+              feature_name: FeatureName.collection,
+            });
           }}
           >${msg("Create Collection")}</sl-button
         >
