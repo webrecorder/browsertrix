@@ -47,7 +47,7 @@ spec:
               value: "1"
 
             - name: RWP_BASE_URL
-              value: {{ .Values.rwp_base_url }}
+              value: {{ .Values.rwp_base_url | quote }}
 
             {{- if .Values.registration_enabled }}
             - name: REGISTRATION_ENABLED
@@ -61,12 +61,12 @@ spec:
 
             {{- if .Values.docs_url }}
             - name: DOCS_URL
-              value: {{ .Values.docs_url }}
+              value: {{ .Values.docs_url | quote }}
             {{- end }}
 
             {{- if .Values.sign_up_url }}
             - name: SIGN_UP_URL
-              value: {{ .Values.sign_up_url }}
+              value: {{ .Values.sign_up_url | quote }}
             {{- end }}
 
             {{- if .Values.minio_local }}
@@ -82,12 +82,12 @@ spec:
 
             {{- if .Values.inject_extra }}
             - name: INJECT_EXTRA
-              value: {{ .Values.inject_extra }}
+              value: {{ .Values.inject_extra | quote }}
             {{- end }}
 
             {{- if .Values.robots_disallow }}
             - name: ROBOTS_DISALLOW
-              value: {{ .Values.robots_disallow }}
+              value: {{ .Values.robots_disallow | quote }}
             {{- end }}
             
             {{- if .Values.ingress.host }}
