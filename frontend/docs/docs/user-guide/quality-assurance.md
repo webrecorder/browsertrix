@@ -6,7 +6,7 @@ Quality assurance (QA) in web archiving is the systematic process of verifying t
 
 ---
 
-The process often involves checking for broken links, missing content, and ensuring the archived version matches the website website at the time it was crawled, especially sites with dynamic and interactive elements.
+The process often involves checking for broken links, missing content, and ensuring the archived version matches the website at the time it was crawled, especially sites with dynamic and interactive elements.
 
 To access QA tools, go to the **Quality Assurance** tab of an archived item’s detail page. QA tools are available to org admins and members with “crawler” permissions.
 
