@@ -31,6 +31,7 @@ import { getIndexErrorMessage } from "@/strings/collections/index-error";
 import { metadata } from "@/strings/collections/metadata";
 import { stringFor } from "@/strings/ui";
 import { monthYearDateRange } from "@/strings/utils";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import {
   type APIPaginatedList,
   type APIPaginationQuery,
@@ -38,6 +39,7 @@ import {
 } from "@/types/api";
 import { CollectionAccess, type Collection } from "@/types/collection";
 import { SortDirection, type UnderlyingFunction } from "@/types/utils";
+import { FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 import { pluralOf } from "@/utils/pluralize";
 import {
@@ -245,6 +247,10 @@ export class CollectionsList extends WithSearchOrgContext(BtrixElement) {
                 ?disabled=${!this.org || this.org.readOnly}
                 @click=${() => {
                   this.openDialogName = "create";
+
+                  track(AnalyticsTrackEvent.ClickCreateNew, {
+                    feature_name: FeatureName.collection,
+                  });
                 }}
               >
                 <sl-icon slot="prefix" name="plus-lg"></sl-icon>
@@ -693,6 +699,10 @@ export class CollectionsList extends WithSearchOrgContext(BtrixElement) {
           <sl-button
             @click=${() => {
               this.openDialogName = "create";
+
+              track(AnalyticsTrackEvent.ClickCreateNew, {
+                feature_name: FeatureName.collection,
+              });
             }}
           >
             <sl-icon slot="prefix" name="plus-lg"></sl-icon>

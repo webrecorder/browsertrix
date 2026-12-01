@@ -44,6 +44,7 @@ import { emptyMessage } from "@/layouts/emptyMessage";
 import { listControls } from "@/layouts/listControls";
 import { pageHeader } from "@/layouts/pageHeader";
 import { pluralOfItemsSelected } from "@/plurals/items-selected";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import {
   APIErrorDetail,
   type APIPaginatedList,
@@ -51,6 +52,7 @@ import {
 } from "@/types/api";
 import { UPLOAD_STATES, type CrawlState } from "@/types/crawlState";
 import { SortDirection } from "@/types/utils";
+import { FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 import { pathForArchivedItem } from "@/utils/archived-items/pathForArchivedItem";
 import {
@@ -584,7 +586,13 @@ export class CrawlsList extends BtrixElement {
                     <sl-button
                       size="small"
                       variant="primary"
-                      @click=${() => (this.openDialog = "upload")}
+                      @click=${() => {
+                        this.openDialog = "upload";
+
+                        track(AnalyticsTrackEvent.ClickCreateNew, {
+                          feature_name: FeatureName.upload,
+                        });
+                      }}
                       ?disabled=${isArchivingDisabled(this.org)}
                     >
                       <sl-icon slot="prefix" name="upload"></sl-icon>
@@ -1209,7 +1217,13 @@ export class CrawlsList extends BtrixElement {
           "Archived items are the result of a web archiving process, like crawl workflows.",
         ),
         actions: html`<sl-button
-            @click=${() => (this.openDialog = "upload")}
+            @click=${() => {
+              this.openDialog = "upload";
+
+              track(AnalyticsTrackEvent.ClickCreateNew, {
+                feature_name: FeatureName.upload,
+              });
+            }}
             ?disabled=${isArchivingDisabled(this.org)}
           >
             <sl-icon slot="prefix" name="plus-lg"></sl-icon>

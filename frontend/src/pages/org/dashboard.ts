@@ -21,7 +21,7 @@ import { generalGuides } from "./dashboard/templates/generalGuides";
 import { onboardingChecklist } from "./dashboard/templates/onboardingChecklist";
 import { resourcesList } from "./dashboard/templates/resourcesList";
 
-import type { SelectNewDialogEvent } from ".";
+import type { ResourceName, SelectNewDialogEvent } from ".";
 
 import { BtrixElement } from "@/classes/BtrixElement";
 import { type Dialog } from "@/components/ui/dialog";
@@ -49,7 +49,11 @@ import { CollectionAccess, type Collection } from "@/types/collection";
 import { type Crawl } from "@/types/crawler";
 import { type Metrics } from "@/types/org";
 import { SortDirection } from "@/types/utils";
-import { track, type AnalyticsTrackProps } from "@/utils/analytics";
+import {
+  FeatureName,
+  track,
+  type AnalyticsTrackProps,
+} from "@/utils/analytics";
 import { onboardingSteps } from "@/utils/onboarding/onboardingEvents";
 import { miscStorage } from "@/utils/org/metrics";
 import { hasUsage } from "@/utils/orgs";
@@ -167,6 +171,10 @@ export class Dashboard extends BtrixElement {
                       }) as SelectNewDialogEvent,
                     );
                   }
+
+                  track(AnalyticsTrackEvent.ClickCreateNew, {
+                    feature_name: FeatureName[value as ResourceName],
+                  });
                 }}
               >
                 <sl-button
@@ -180,19 +188,19 @@ export class Dashboard extends BtrixElement {
                   ${msg("Create New...")}
                 </sl-button>
                 <sl-menu>
-                  <sl-menu-item value="workflow"
+                  <sl-menu-item value=${"workflow" satisfies ResourceName}
                     >${msg("Crawl Workflow")}</sl-menu-item
                   >
                   <sl-menu-item
-                    value="upload"
+                    value=${"upload" satisfies ResourceName}
                     ?disabled=${!this.metrics || quotaReached}
                     >${msg("Upload")}</sl-menu-item
                   >
-                  <sl-menu-item value="collection">
+                  <sl-menu-item value=${"collection" satisfies ResourceName}>
                     ${msg("Collection")}
                   </sl-menu-item>
                   <sl-menu-item
-                    value="browser-profile"
+                    value=${"browser-profile" satisfies ResourceName}
                     ?disabled=${!this.metrics || quotaReached}
                   >
                     ${msg("Browser Profile")}
