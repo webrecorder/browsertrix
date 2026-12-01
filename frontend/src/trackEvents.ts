@@ -27,6 +27,10 @@ export enum AnalyticsTrackEvent {
    */
   StartBrowser = "Start browser",
   /**
+   * Archived items
+   */
+  ApplyBulkActionsToItems = "Apply bulk actios to items",
+  /**
    * Onboarding
    */
   CompleteOnboardingStep = "Completed onboarding step",

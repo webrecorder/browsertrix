@@ -21,6 +21,9 @@ import slugifyStrict from "@/utils/slugify";
 
 import "@/features/collections/collection-name-input";
 
+import { AnalyticsTrackEvent } from "@/trackEvents";
+import { track } from "@/utils/analytics";
+
 export type AddItemsSuccessEvent = CustomEvent<{ collectionId: string }>;
 
 /**
@@ -95,6 +98,10 @@ export class BulkCollectionItemsDialog extends BtrixElement {
             detail: { collectionId: id },
           }),
         );
+
+        track(AnalyticsTrackEvent.ApplyBulkActionsToItems, {
+          bulk_action_type: "Add to collection",
+        });
       } catch (err) {
         if (signal.aborted) {
           await this.dialog?.hide();

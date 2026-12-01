@@ -1164,6 +1164,10 @@ export class CrawlsList extends BtrixElement {
               await this.deleteItemsTask.run([itemIds]);
             }
             this.openDialog = undefined;
+
+            track(AnalyticsTrackEvent.ApplyBulkActionsToItems, {
+              bulk_action_type: "Delete",
+            });
           }}
         ></btrix-bulk-delete-items-dialog>`;
     };
