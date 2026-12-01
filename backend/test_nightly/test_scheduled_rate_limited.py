@@ -12,8 +12,8 @@ curr_dir = os.path.dirname(os.path.realpath(__file__))
 
 logger: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
-# Every two minutes
-SCHEDULE = "*/2 * * * *"
+# Every three minutes
+SCHEDULE = "*/3 * * * *"
 
 # Pull address to echo server running on host from CI env var.
 # If not set, default to host.docker.internal (for local testing with
@@ -40,7 +40,7 @@ def echo_server():
 
 
 @pytest.fixture(scope="session")
-def rl_config_id(admin_auth_headers, default_org_id):
+def rl_config_id(admin_auth_headers, default_org_id, echo_server):
     # Start crawl
     crawl_data = {
         "runNow": False,
@@ -81,10 +81,12 @@ def test_rate_limited_scheduled_crawl(
     data = r.json()
 
     assert data["schedule"] == SCHEDULE
+    assert data["crawlCount"] == 0
+    assert data["crawlAttemptCount"] == 0
 
     # Wait until a crawl completes (up to 20 minutes)
     attempts = 0
-    max_attempts = 120
+    max_attempts = 600
 
     while True:
         attempts += 1
@@ -105,7 +107,7 @@ def test_rate_limited_scheduled_crawl(
         ):
             break
 
-        time.sleep(10)
+        time.sleep(2)
 
     # Recheck workflow stats
     r = requests.get(
