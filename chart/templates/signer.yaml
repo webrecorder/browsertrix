@@ -13,7 +13,7 @@ metadata:
 type: Opaque
 stringData:
   WACZ_SIGN_URL: "http://auth-signer.{{ .Release.Namespace }}:{{ $signer_port }}/sign"
-  WACZ_SIGN_TOKEN: "{{ .Values.signer.auth_token }}"
+  WACZ_SIGN_TOKEN: {{ .Values.signer.auth_token | quote }}
 {{- end }}
 
 ---
@@ -27,8 +27,8 @@ type: Opaque
 stringData:
   config.yaml: |
     signing:
-      domain: {{ .Values.signer.host }}  # domain to retrieve a cert for (passed to ACME servers, required)
-      email: {{ .Values.signer.cert_email }}  # email for acme auth (passed to ACME servers, required)
+      domain: {{ .Values.signer.host | quote }}  # domain to retrieve a cert for (passed to ACME servers, required)
+      email: {{ .Values.signer.cert_email | quote }}  # email for acme auth (passed to ACME servers, required)
       port: 80  # local port for acme domain check (should be 80, change if running behind a proxy)
 
       output: /data  # dir to store the keys and certs (for internal use)
@@ -113,7 +113,7 @@ spec:
               value: "/app-config/config.yaml"
 
             - name: AUTH_TOKEN
-              value: "{{ .Values.signer.auth_token }}"
+              value: {{ .Values.signer.auth_token | quote }}
 
           volumeMounts:
             - name: signer-config

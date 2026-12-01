@@ -16,7 +16,7 @@ metadata:
     # for larger uploads to not timeout
     nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
-    nginx.ingress.kubernetes.io/upstream-vhost: "{{ .Values.ingress.host }}"
+    nginx.ingress.kubernetes.io/upstream-vhost: {{ .Values.ingress.host | quote }}
     {{- if .Values.ingress.tls }}
     cert-manager.io/cluster-issuer: {{ .Values.ingress.custom_cluster_issuer | default "cert-main" }}
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
@@ -35,12 +35,12 @@ spec:
   {{- if .Values.ingress.tls }}
   tls:
     - hosts:
-      - {{ .Values.ingress.host }}
+      - {{ .Values.ingress.host | quote }}
       secretName: cert-main
   {{- end }}
 
   rules:
-  - host: {{ .Values.ingress.host }}
+  - host: {{ .Values.ingress.host | quote }}
     http:
       paths:
       - path: /api/
@@ -72,14 +72,14 @@ metadata:
     kubernetes.io/ingress.class: {{ .Values.ingress_class | default "nginx" }}
     {{- end }}
     nginx.ingress.kubernetes.io/ssl-redirect: "false"
-    nginx.ingress.kubernetes.io/upstream-vhost: "{{ .Values.signer.host }}"
+    nginx.ingress.kubernetes.io/upstream-vhost: {{ .Values.signer.host | quote }}
 
 spec:
   {{- if not .Values.ingress.useOldClassAnnotation }}
   ingressClassName: {{ .Values.ingress_class | default "nginx" }}
   {{- end }}
   rules:
-  - host: {{ .Values.signer.host }}
+  - host: {{ .Values.signer.host | quote }}
     http:
       paths:
       - path: /
@@ -108,7 +108,7 @@ spec:
     # The ACME server URL
     server: https://acme-v02.api.letsencrypt.org/directory
     # Email address used for ACME registration
-    email: {{ .Values.ingress.cert_email }}
+    email: {{ .Values.ingress.cert_email | quote }}
     # Name of a secret used to store the ACME account private key
     privateKeySecretRef:
       name: cert-main
