@@ -9,10 +9,10 @@ metadata:
 type: Opaque
 stringData:
  {{- with (first .Values.storages) }}
-  MINIO_ROOT_USER: "{{ .access_key }}"
-  MINIO_ROOT_PASSWORD: "{{ .secret_key }}"
+  MINIO_ROOT_USER: {{ .access_key | default "" | quote }}
+  MINIO_ROOT_PASSWORD: {{ .secret_key | default "" | quote }}
 
-  MC_HOST: "{{ $.Values.minio_scheme }}://{{ .access_key }}:{{ .secret_key }}@{{ $.Values.minio_host }}"
+  MC_HOST: {{ printf "%s://%s:%s@%s" $.Values.minio_scheme (.access_key | default "") (.secret_key | default "") $.Values.minio_host | quote }}
 {{- end }}
 
 ---

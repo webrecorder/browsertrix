@@ -101,15 +101,15 @@ data:
 
   BILLING_ENABLED: "{{ .Values.billing_enabled }}"
 
-  DOCS_URL: "{{ .Values.docs_url }}"
+  DOCS_URL: {{ .Values.docs_url | quote }}
 
-  SIGN_UP_URL: "{{ .Values.sign_up_url }}"
+  SIGN_UP_URL: {{ .Values.sign_up_url | quote }}
 
-  SALES_EMAIL: "{{ .Values.sales_email }}"
+  SALES_EMAIL: {{ .Values.sales_email | quote }}
 
-  USER_SURVEY_URL: "{{ .Values.user_survey_url }}"
+  USER_SURVEY_URL: {{ .Values.user_survey_url | quote }}
 
-  ROBOTS_DISALLOW: "{{ .Values.robots_disallow }}"
+  ROBOTS_DISALLOW: {{ .Values.robots_disallow | quote }}
 
   LOG_SENT_EMAILS: "{{ .Values.email.log_sent_emails }}"
 
@@ -156,10 +156,10 @@ metadata:
 data:
   {{- define "btrix.crawler_args" }} --sizeLimit {{ .Values.crawler_session_size_limit_bytes }} --timeLimit {{ .Values.crawler_session_time_limit_seconds }} --maxPageLimit {{ .Values.max_pages_per_crawl | default 0 }} --healthCheckPort {{ .Values.crawler_liveness_port }} --diskUtilization {{ .Values.disk_utilization_threshold }} --logging {{ .Values.crawler_logging_opts }} --text {{ .Values.crawler_extract_full_text }} --rateLimitInterruptCount {{ .Values.rate_limit_threshold }} --generateWACZ --collection thecrawl --screencastPort 9037 --logErrorsToRedis --logBehaviorsToRedis --writePagesToRedis --restartsOnError --headless --screenshot view,thumbnail --saveState never {{ .Values.crawler_extra_args }} {{- end }}
 
-  CRAWL_ARGS: {{- include "btrix.crawler_args" . }}
+  CRAWL_ARGS: {{ include "btrix.crawler_args" . | trim | quote }}
 
   # disable behaviors for QA runs, otherwise use same args
-  QA_ARGS: {{- include "btrix.crawler_args" . }} --behaviors=siteSpecific {{ .Values.qa_crawler_extra_args }}
+  QA_ARGS: {{ printf "%s --behaviors=siteSpecific %s" (include "btrix.crawler_args" .) .Values.qa_crawler_extra_args | trim | quote }}
 
 ---
 apiVersion: v1
