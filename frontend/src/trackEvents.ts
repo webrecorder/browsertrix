@@ -30,7 +30,7 @@ export enum AnalyticsTrackEvent {
    * QA
    */
   StartQAAnalysisRun = "Start QA analysis run",
-  PauseQAAnalysisRun = "Pause QA analysis run",
+  StopQAAnalysisRun = "Stop QA analysis run",
   CancelQAAnalysisRun = "Cancel QA analysis run",
   AddQARating = "Add QA rating",
   AddPageApproval = "Add page approval",
