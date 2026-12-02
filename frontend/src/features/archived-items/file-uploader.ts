@@ -109,6 +109,11 @@ export class FileUploader extends BtrixElement {
         class="[--width:60rem]"
         @sl-show=${() => (this.isDialogVisible = true)}
         @sl-after-hide=${() => (this.isDialogVisible = false)}
+        @sl-request-close=${() => {
+          track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+            feature_name: FeatureName.collection,
+          });
+        }}
       >
         ${when(this.isDialogVisible, () => this.renderForm())}
       </btrix-dialog>
@@ -145,6 +150,10 @@ export class FileUploader extends BtrixElement {
             // Using reset method instead of type="reset" fixes
             // incorrect getRootNode in Chrome
             (await this.form).reset();
+
+            track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+              feature_name: FeatureName.collection,
+            });
           }}
           >${msg("Cancel")}</sl-button
         >

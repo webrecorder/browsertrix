@@ -11,12 +11,12 @@ import { AnalyticsTrackEvent } from "../trackEvents";
 
 import type { ResourceName } from "@/pages/org";
 
-export const FeatureName: Record<ResourceName, string> = {
+export const FeatureName = {
   workflow: "Crawl Workflow",
   upload: "Upload",
   collection: "Collection",
   "browser-profile": "Browser Profile",
-} as const;
+} as const satisfies Record<ResourceName, string>;
 
 export type AnalyticsTrackProps = {
   org_slug?: string | null;

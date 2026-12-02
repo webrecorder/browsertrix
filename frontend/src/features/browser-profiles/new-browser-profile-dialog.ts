@@ -147,6 +147,11 @@ export class NewBrowserProfileDialog extends BtrixElement {
         }}
         @sl-hide=${() => (this.open = false)}
         @sl-after-hide=${async () => (await this.form).reset()}
+        @sl-request-close=${() => {
+          track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+            feature_name: FeatureName["browser-profile"],
+          });
+        }}
       >
         <form
           id="browserProfileForm"
@@ -262,6 +267,10 @@ export class NewBrowserProfileDialog extends BtrixElement {
               // Using reset method instead of type="reset" fixes
               // incorrect getRootNode in Chrome
               (await this.form).reset();
+
+              track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+                feature_name: FeatureName["browser-profile"],
+              });
             }}
             >${msg("Cancel")}</sl-button
           >
@@ -320,10 +329,6 @@ export class NewBrowserProfileDialog extends BtrixElement {
 
   private async onSubmit(event: SubmitEvent) {
     event.preventDefault();
-
-    track(AnalyticsTrackEvent.SaveForm, {
-      feature_name: FeatureName["browser-profile"],
-    });
 
     const form = event.target as HTMLFormElement;
 

@@ -78,6 +78,11 @@ export class CollectionCreateDialog extends BtrixElement {
       ?open=${this.open}
       @sl-show=${() => (this.isDialogVisible = true)}
       @sl-after-hide=${() => (this.isDialogVisible = false)}
+      @sl-request-close=${() => {
+        track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+          feature_name: FeatureName.collection,
+        });
+      }}
       class="[--width:40rem]"
     >
       ${when(this.isDialogVisible, () => this.renderForm())}
@@ -89,6 +94,10 @@ export class CollectionCreateDialog extends BtrixElement {
             // Using reset method instead of type="reset" fixes
             // incorrect getRootNode in Chrome
             (await this.form).reset();
+
+            track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+              feature_name: FeatureName.collection,
+            });
           }}
           >${msg("Cancel")}</sl-button
         >
