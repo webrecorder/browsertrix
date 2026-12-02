@@ -29,6 +29,10 @@ stringData:
 
 {{- $_ := set $proxyDict .id $proxyEntry }}
 
+{{- if .ignoreOnFailedSSHTunnel }}
+{{- $_ := set $proxyDict .ignoreOnFailedSSHTunnel 1 }}
+{{- end }}
+
 {{- end }}
 
 {{- if .Values.matchHosts }}
