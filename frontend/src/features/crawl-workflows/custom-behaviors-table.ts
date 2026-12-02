@@ -9,11 +9,14 @@ import { z } from "zod";
 
 import { BtrixElement } from "@/classes/BtrixElement";
 import {
+  parseBehavior,
   type CustomBehaviors,
   type CustomBehaviorSource,
   type CustomBehaviorsTableRow,
   type ChangeEventDetail as RowChangeEventDetail,
 } from "@/features/crawl-workflows/custom-behaviors-table-row";
+import { AnalyticsTrackEvent } from "@/trackEvents";
+import { CustomBehaviorSourceName, track } from "@/utils/analytics";
 import { tw } from "@/utils/tailwind";
 
 import "@/features/crawl-workflows/custom-behaviors-table-row";
@@ -138,6 +141,13 @@ export class CustomBehaviorsTable extends BtrixElement {
           const url = e.detail.value;
 
           this.rows = new Map(this.rows.set(id, url));
+
+          if (url) {
+            track(AnalyticsTrackEvent.SelectCustomBehavior, {
+              custom_behavior_source:
+                CustomBehaviorSourceName[parseBehavior(url).type],
+            });
+          }
         }}
         @btrix-invalid=${() =>
           this.dispatchEvent(new CustomEvent("btrix-invalid"))}
