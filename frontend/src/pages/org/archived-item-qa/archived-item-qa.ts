@@ -218,6 +218,13 @@ export class ArchivedItemQA extends BtrixElement {
     return this.selectedFinishedRun && !isActive(this.selectedFinishedRun);
   }
 
+  private get trackProps() {
+    return {
+      item_type: this.itemType,
+      with_qa_analysis: !!this.selectedFinishedRun,
+    };
+  }
+
   private readonly pollTask = new Task(this, {
     task: async ([qaRuns]) => {
       if (!qaRuns) return;
@@ -545,9 +552,9 @@ export class ArchivedItemQA extends BtrixElement {
             <btrix-page-qa-approval
               class="order-3 mx-auto @lg:order-2 @lg:mx-0 @lg:w-auto"
               .itemId=${this.itemId}
-              .itemType=${this.itemType}
               .pageId=${this.itemPageId}
               .page=${this.page}
+              .trackProps=${this.trackProps}
               @btrix-show-comments=${() => void this.commentDialog?.show()}
               @btrix-update-page-approval=${this.onUpdatePageApproval}
             ></btrix-page-qa-approval>
@@ -1301,7 +1308,7 @@ export class ArchivedItemQA extends BtrixElement {
   private async onSubmitComment(e: SubmitEvent) {
     e.preventDefault();
 
-    track(AnalyticsTrackEvent.AddPageComment, { item_type: this.itemType });
+    track(AnalyticsTrackEvent.AddPageComment, this.trackProps);
 
     const value = this.commentTextarea?.value;
 
@@ -1687,7 +1694,7 @@ export class ArchivedItemQA extends BtrixElement {
   private async onSubmitReview(e: SubmitEvent) {
     e.preventDefault();
 
-    track(AnalyticsTrackEvent.AddQARating, { item_type: this.itemType });
+    track(AnalyticsTrackEvent.AddQARating, this.trackProps);
 
     const form = e.currentTarget as HTMLFormElement;
     const params = serialize(form);

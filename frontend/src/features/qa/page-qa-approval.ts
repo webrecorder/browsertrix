@@ -6,7 +6,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { BtrixElement } from "@/classes/BtrixElement";
 import { AnalyticsTrackEvent } from "@/trackEvents";
 import type { ArchivedItem, ArchivedItemPage } from "@/types/crawler";
-import { track } from "@/utils/analytics";
+import { track, type AnalyticsTrackProps } from "@/utils/analytics";
 
 export type UpdatePageApprovalDetail = {
   id: ArchivedItemPage["id"];
@@ -163,9 +163,6 @@ export class PageQAToolbar extends BtrixElement {
   itemId?: string;
 
   @property({ type: String, attribute: false })
-  itemType?: ArchivedItem["type"];
-
-  @property({ type: String, attribute: false })
   pageId?: string;
 
   @property({ type: Object, attribute: false })
@@ -173,6 +170,9 @@ export class PageQAToolbar extends BtrixElement {
 
   @property({ type: Boolean })
   disabled = false;
+
+  @property({ type: Object, attribute: false })
+  trackProps?: Partial<AnalyticsTrackProps>;
 
   render() {
     const disabled = this.disabled || !this.page;
@@ -240,7 +240,7 @@ export class PageQAToolbar extends BtrixElement {
   }: {
     approved: ArchivedItemPage["approved"];
   }) {
-    track(AnalyticsTrackEvent.AddPageApproval, { item_type: this.itemType });
+    track(AnalyticsTrackEvent.AddPageApproval, this.trackProps);
 
     if (!this.pageId) return;
 
