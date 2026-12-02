@@ -1299,6 +1299,9 @@ export class ArchivedItemQA extends BtrixElement {
 
   private async onSubmitComment(e: SubmitEvent) {
     e.preventDefault();
+
+    track(AnalyticsTrackEvent.AddPageComment, { item_type: this.itemType });
+
     const value = this.commentTextarea?.value;
 
     if (!value) return;
