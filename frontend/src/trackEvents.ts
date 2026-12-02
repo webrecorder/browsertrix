@@ -27,6 +27,10 @@ export enum AnalyticsTrackEvent {
    */
   StartBrowser = "Start browser",
   /**
+   * Behaviors
+   */
+  SelectCustomBehavior = "Select custom behavior",
+  /**
    * Onboarding
    */
   CompleteOnboardingStep = "Completed onboarding step",

@@ -9,6 +9,7 @@ import type { ValueOf } from "type-fest";
 
 import { AnalyticsTrackEvent } from "../trackEvents";
 
+import { type CustomBehaviorType } from "@/features/crawl-workflows/custom-behaviors-table-row";
 import type { ResourceName } from "@/pages/org";
 
 export const FeatureName = {
@@ -17,6 +18,11 @@ export const FeatureName = {
   collection: "Collection",
   "browser-profile": "Browser Profile",
 } as const satisfies Record<ResourceName, string>;
+
+export const CustomBehaviorSourceName = {
+  fileUrl: "File URL",
+  gitRepo: "Git Repo",
+} as const satisfies Record<CustomBehaviorType, string>;
 
 export type AnalyticsTrackProps = {
   org_slug?: string | null;
@@ -27,6 +33,7 @@ export type AnalyticsTrackProps = {
   section?: string;
   completed_onboarding_step?: string;
   feature_name?: ValueOf<typeof FeatureName>;
+  custom_behavior_source?: ValueOf<typeof CustomBehaviorSourceName>;
 };
 
 declare global {
