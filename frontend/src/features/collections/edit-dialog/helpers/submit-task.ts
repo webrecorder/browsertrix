@@ -3,7 +3,9 @@ import { type TaskFunction } from "@lit/task";
 
 import { type CollectionEdit } from "../../collection-edit-dialog";
 
-import { type CollectionUpdate } from "@/types/collection";
+import { AnalyticsTrackEvent } from "@/trackEvents";
+import { CollectionAccess, type CollectionUpdate } from "@/types/collection";
+import { track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 
 export default function submitTask(
@@ -49,7 +51,12 @@ export default function submitTask(
         icon: "check2-circle",
         id: "collection-metadata-status",
       });
-      // void this.hideDialog();
+
+      if (updateObject.access === CollectionAccess.Public) {
+        track(AnalyticsTrackEvent.MakeCollectionPublic, {
+          collection_slug: updateObject.slug || this.collection.slug,
+        });
+      }
     } catch (e) {
       let message = isApiError(e) && e.message;
       if (message === "collection_name_taken") {
