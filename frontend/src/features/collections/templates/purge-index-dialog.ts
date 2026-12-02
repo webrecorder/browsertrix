@@ -4,7 +4,9 @@ import { html } from "lit";
 import { when } from "lit/directives/when.js";
 
 import type { Dialog } from "@/components/ui/dialog";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import type { Collection } from "@/types/collection";
+import { track } from "@/utils/analytics";
 import localize from "@/utils/localize";
 import { pluralOf } from "@/utils/pluralize";
 
@@ -69,6 +71,8 @@ export function purgeIndexDialog({
         size="small"
         variant="warning"
         @click=${async (e: MouseEvent) => {
+          track(AnalyticsTrackEvent.PurgeDedupeIndex);
+
           const btn = e.currentTarget as SlButton;
           btn.setAttribute("loading", "true");
           await confirm();
