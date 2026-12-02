@@ -5,7 +5,7 @@ import { classMap } from "lit/directives/class-map.js";
 
 import { BtrixElement } from "@/classes/BtrixElement";
 import { AnalyticsTrackEvent } from "@/trackEvents";
-import type { ArchivedItem, ArchivedItemPage } from "@/types/crawler";
+import type { ArchivedItemPage } from "@/types/crawler";
 import { track, type AnalyticsTrackProps } from "@/utils/analytics";
 
 export type UpdatePageApprovalDetail = {
@@ -200,8 +200,11 @@ export class PageQAToolbar extends BtrixElement {
           })}
           aria-checked=${approved}
           ?disabled=${disabled}
-          @click=${async () =>
-            this.submitApproval({ approved: approved ? null : true })}
+          @click=${async () => {
+            void this.submitApproval({ approved: approved ? null : true });
+
+            track(AnalyticsTrackEvent.AddPageApproval, this.trackProps);
+          }}
         >
           <sl-icon name="hand-thumbs-up" label=${msg("Approve")}></sl-icon>
         </button>
@@ -240,8 +243,6 @@ export class PageQAToolbar extends BtrixElement {
   }: {
     approved: ArchivedItemPage["approved"];
   }) {
-    track(AnalyticsTrackEvent.AddPageApproval, this.trackProps);
-
     if (!this.pageId) return;
 
     try {
