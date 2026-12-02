@@ -15,6 +15,7 @@ stringData:
 
 {{ $proxyEntry := dict "url" .url }}
 
+# for each proxy, proxyEntry is dict
 {{- if .ssh_private_key }}
   {{ .id }}-private-key: |
 {{ .ssh_private_key | indent 4 }}
@@ -27,11 +28,12 @@ stringData:
 {{- $_ := set $proxyEntry "publicHostsFile" (printf "/tmp/proxies/%s-known-hosts" .id) }}
 {{- end }}
 
-{{- $_ := set $proxyDict .id $proxyEntry }}
-
 {{- if .ignoreOnFailedSSHTunnel }}
-{{- $_ := set $proxyDict "ignoreOnFailedSSHTunnel" .ignoreOnFailedSSHTunnel }}
+{{- $_ := set $proxyEntry "ignoreOnFailedSSHTunnel" .ignoreOnFailedSSHTunnel }}
 {{- end }}
+
+# dict of all proxies
+{{- $_ := set $proxyDict .id $proxyEntry }}
 
 {{- end }}
 
