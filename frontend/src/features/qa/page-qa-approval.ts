@@ -4,7 +4,9 @@ import { customElement, property } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 
 import { BtrixElement } from "@/classes/BtrixElement";
-import type { ArchivedItemPage } from "@/types/crawler";
+import { AnalyticsTrackEvent } from "@/trackEvents";
+import type { ArchivedItem, ArchivedItemPage } from "@/types/crawler";
+import { track } from "@/utils/analytics";
 
 export type UpdatePageApprovalDetail = {
   id: ArchivedItemPage["id"];
@@ -161,6 +163,9 @@ export class PageQAToolbar extends BtrixElement {
   itemId?: string;
 
   @property({ type: String, attribute: false })
+  itemType?: ArchivedItem["type"];
+
+  @property({ type: String, attribute: false })
   pageId?: string;
 
   @property({ type: Object, attribute: false })
@@ -235,6 +240,8 @@ export class PageQAToolbar extends BtrixElement {
   }: {
     approved: ArchivedItemPage["approved"];
   }) {
+    track(AnalyticsTrackEvent.AddPageApproval, { item_type: this.itemType });
+
     if (!this.pageId) return;
 
     try {

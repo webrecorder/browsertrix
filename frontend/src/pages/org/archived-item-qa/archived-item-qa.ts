@@ -545,6 +545,7 @@ export class ArchivedItemQA extends BtrixElement {
             <btrix-page-qa-approval
               class="order-3 mx-auto @lg:order-2 @lg:mx-0 @lg:w-auto"
               .itemId=${this.itemId}
+              .itemType=${this.itemType}
               .pageId=${this.itemPageId}
               .page=${this.page}
               @btrix-show-comments=${() => void this.commentDialog?.show()}
