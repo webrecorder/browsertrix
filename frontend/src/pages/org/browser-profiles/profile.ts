@@ -28,6 +28,7 @@ import { pageHeader, pageNav } from "@/layouts/pageHeader";
 import { panel, panelBody } from "@/layouts/panel";
 import { OrgTab, WorkflowTab } from "@/routes";
 import { noData, stringFor } from "@/strings/ui";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import type { APIPaginatedList, APIPaginationQuery } from "@/types/api";
 import {
   CrawlerChannelImage,
@@ -36,6 +37,7 @@ import {
 } from "@/types/crawler";
 import type { CrawlState } from "@/types/crawlState";
 import { SortDirection, type RequireAllKeys } from "@/types/utils";
+import { FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 import { settingsForDuplicate } from "@/utils/crawl-workflows/settingsForDuplicate";
 import { isNotEqual } from "@/utils/is-not-equal";
@@ -785,6 +787,10 @@ export class BrowserProfilesProfilePage extends BtrixElement {
       icon: "check2-circle",
       id: "workflow-copied-status",
       duration: 8000,
+    });
+
+    track(AnalyticsTrackEvent.ClickCreateNew, {
+      feature_name: FeatureName["browser-profile"],
     });
   };
 

@@ -26,12 +26,14 @@ import { emptyMessage } from "@/layouts/emptyMessage";
 import { listControls } from "@/layouts/listControls";
 import { pageHeader } from "@/layouts/pageHeader";
 import { OrgTab } from "@/routes";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import type {
   APIPaginatedList,
   APIPaginationQuery,
   APISortQuery,
 } from "@/types/api";
 import { SortDirection } from "@/types/utils";
+import { FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 import { isArchivingDisabled } from "@/utils/orgs";
 import {
@@ -237,6 +239,10 @@ export class BrowserProfilesList extends BtrixElement {
                       detail: "browser-profile",
                     }) as SelectNewDialogEvent,
                   );
+
+                  track(AnalyticsTrackEvent.ClickCreateNew, {
+                    feature_name: FeatureName["browser-profile"],
+                  });
                 }}
               >
                 <sl-icon slot="prefix" name="plus-lg"></sl-icon>
@@ -368,6 +374,10 @@ export class BrowserProfilesList extends BtrixElement {
                   },
                 ),
               );
+
+              track(AnalyticsTrackEvent.ClickCreateNew, {
+                feature_name: FeatureName["browser-profile"],
+              });
             }}
           >
             <sl-icon slot="prefix" name="plus-lg"></sl-icon>

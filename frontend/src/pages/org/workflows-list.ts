@@ -45,10 +45,12 @@ import { emptyMessage } from "@/layouts/emptyMessage";
 import { listControls } from "@/layouts/listControls";
 import { WorkflowTab } from "@/routes";
 import { deleteConfirmation } from "@/strings/ui";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import type { APIPaginatedList, APIPaginationQuery } from "@/types/api";
 import { type CrawlState } from "@/types/crawlState";
 import { SortDirection } from "@/types/utils";
 import type { StorageSeedFile, WorkflowSearchValues } from "@/types/workflow";
+import { FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 import { settingsForDuplicate } from "@/utils/crawl-workflows/settingsForDuplicate";
 import { renderName } from "@/utils/crawler";
@@ -763,6 +765,10 @@ export class WorkflowsList extends BtrixElement {
 
               this.navigate.to((e.target as HTMLAnchorElement).href, {
                 scopeType: this.appState.userPreferences?.newWorkflowScopeType,
+              });
+
+              track(AnalyticsTrackEvent.ClickCreateNew, {
+                feature_name: FeatureName.workflow,
               });
             }}
           >

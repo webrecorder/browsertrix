@@ -21,7 +21,9 @@ import type {
   ProfileUpdatedEvent,
 } from "@/features/browser-profiles/types";
 import { OrgTab } from "@/routes";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import type { Profile } from "@/types/crawler";
+import { FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 import { tw } from "@/utils/tailwind";
 
@@ -200,6 +202,11 @@ export class ProfileBrowserDialog extends BtrixElement {
         document.documentElement.classList.remove(tw`overflow-hidden`);
       }}
       @sl-after-hide=${() => this.closeBrowser()}
+      @sl-request-close=${() => {
+        track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+          feature_name: FeatureName["browser-profile"],
+        });
+      }}
     >
       <header class="flex flex-wrap items-center gap-3 p-3">
         <div class="flex flex-1 items-center gap-3">
@@ -288,7 +295,13 @@ export class ProfileBrowserDialog extends BtrixElement {
                     @click=${this.showConfirmation ||
                     this.browserStatus < BrowserStatus.Ready ||
                     this.browserStatus === BrowserStatus.Error
-                      ? () => void this.dialog?.hide()
+                      ? () => {
+                          void this.dialog?.hide();
+
+                          track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+                            feature_name: FeatureName["browser-profile"],
+                          });
+                        }
                       : () => (this.showConfirmation = true)}
                   >
                     ${this.showConfirmation ? msg("Yes, Exit") : msg("Exit")}
@@ -384,6 +397,10 @@ export class ProfileBrowserDialog extends BtrixElement {
   };
 
   private async submit() {
+    track(AnalyticsTrackEvent.SaveForm, {
+      feature_name: FeatureName["browser-profile"],
+    });
+
     this.notify.toast({
       message: msg("Saving profile..."),
       variant: "primary",

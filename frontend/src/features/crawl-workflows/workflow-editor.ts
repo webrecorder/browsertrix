@@ -119,7 +119,7 @@ import {
   type StorageSeedFile,
   type WorkflowParams,
 } from "@/types/workflow";
-import { track } from "@/utils/analytics";
+import { FeatureName, track } from "@/utils/analytics";
 import { isApiError, isApiErrorDetail } from "@/utils/api";
 import { unescapeCustomPrefix } from "@/utils/crawl-scope/unescapeCustomPrefix";
 import { urlPrefixToRegex } from "@/utils/crawl-scope/urlPrefixToRegex";
@@ -359,6 +359,7 @@ export class WorkflowEditor extends BtrixElement {
   private showKeyboardShortcuts = false;
 
   private saveAndRun = false;
+  private submitted = false;
 
   // For observing panel sections position in viewport
   private readonly observable = new ObservableController(this, {
@@ -474,6 +475,12 @@ export class WorkflowEditor extends BtrixElement {
     this.onPanelIntersect.cancel();
     AppStateService.updateUserGuideOpen(false);
     super.disconnectedCallback();
+
+    if (!this.submitted) {
+      track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+        feature_name: FeatureName.workflow,
+      });
+    }
   }
 
   async willUpdate(
@@ -837,7 +844,16 @@ export class WorkflowEditor extends BtrixElement {
           ],
         )}
       >
-        <sl-button class="mr-auto" size="small" type="reset">
+        <sl-button
+          class="mr-auto"
+          size="small"
+          type="reset"
+          @click=${() => {
+            track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+              feature_name: FeatureName.workflow,
+            });
+          }}
+        >
           ${msg("Cancel")}
         </sl-button>
 
@@ -3453,6 +3469,9 @@ https://archiveweb.page/images/${"logo.svg"}`}
     }
 
     if (!this.formElem) return;
+
+    this.submitted = true;
+    track(AnalyticsTrackEvent.SaveForm, { feature_name: FeatureName.workflow });
 
     // Wait for custom behaviors validation to finish
     // TODO Move away from manual validation check

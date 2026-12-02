@@ -8,6 +8,12 @@ export enum AnalyticsTrackEvent {
    */
   PageView = "pageview",
   /**
+   * General
+   */
+  ClickCreateNew = "Click create new",
+  SaveForm = "Save form",
+  ExitFormWithoutSaving = "Exit form without saving",
+  /**
    * Collections
    */
   CopyShareCollectionLink = "Copy share collection link",
@@ -16,6 +22,10 @@ export enum AnalyticsTrackEvent {
    * Workflows
    */
   ExpandWorkflowFormSection = "Expand workflow form section",
+  /**
+   * Browser profiles
+   */
+  StartBrowser = "Start browser",
   /**
    * Onboarding
    */

@@ -16,11 +16,13 @@ import type { Dialog } from "@/components/ui/dialog";
 import { type SelectCrawlerChangeEvent } from "@/components/ui/select-crawler";
 import { type SelectCrawlerProxyChangeEvent } from "@/components/ui/select-crawler-proxy";
 import type { UrlInput } from "@/components/ui/url-input";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import {
   CrawlerChannelImage,
   type CrawlerChannel,
   type Proxy,
 } from "@/types/crawler";
+import { FeatureName, track } from "@/utils/analytics";
 import { isSocialMediaPlatform } from "@/utils/socialMediaPlatform";
 import { tw } from "@/utils/tailwind";
 
@@ -145,6 +147,11 @@ export class NewBrowserProfileDialog extends BtrixElement {
         }}
         @sl-hide=${() => (this.open = false)}
         @sl-after-hide=${async () => (await this.form).reset()}
+        @sl-request-close=${() => {
+          track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+            feature_name: FeatureName["browser-profile"],
+          });
+        }}
       >
         <form
           id="browserProfileForm"
@@ -260,13 +267,21 @@ export class NewBrowserProfileDialog extends BtrixElement {
               // Using reset method instead of type="reset" fixes
               // incorrect getRootNode in Chrome
               (await this.form).reset();
+
+              track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
+                feature_name: FeatureName["browser-profile"],
+              });
             }}
             >${msg("Cancel")}</sl-button
           >
           <sl-button
             variant="success"
             size="small"
-            @click=${() => this.dialog?.submit()}
+            @click=${() => {
+              this.dialog?.submit();
+
+              track(AnalyticsTrackEvent.StartBrowser);
+            }}
           >
             ${msg("Start Browser")}
           </sl-button>

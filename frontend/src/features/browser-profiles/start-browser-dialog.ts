@@ -27,8 +27,10 @@ import {
   orgProxiesContext,
   type OrgProxiesContext,
 } from "@/context/org-proxies";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import type { Profile } from "@/types/crawler";
 import type { WorkflowSearchValues } from "@/types/workflow";
+import { track } from "@/utils/analytics";
 import { getDefaultProxyId } from "@/utils/crawler";
 
 type StartBrowserEventDetail = {
@@ -265,7 +267,11 @@ export class StartBrowserDialog extends BtrixElement {
           id="submit-button"
           variant="success"
           size="small"
-          @click=${() => this.dialog?.submit()}
+          @click=${() => {
+            this.dialog?.submit();
+
+            track(AnalyticsTrackEvent.StartBrowser);
+          }}
         >
           ${msg("Start Browser")}
         </sl-button>

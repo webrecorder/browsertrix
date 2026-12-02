@@ -5,7 +5,18 @@
  * available through the `extra.js` injected by the server.
  */
 
+import type { ValueOf } from "type-fest";
+
 import { AnalyticsTrackEvent } from "../trackEvents";
+
+import type { ResourceName } from "@/pages/org";
+
+export const FeatureName = {
+  workflow: "Crawl Workflow",
+  upload: "Upload",
+  collection: "Collection",
+  "browser-profile": "Browser Profile",
+} as const satisfies Record<ResourceName, string>;
 
 export type AnalyticsTrackProps = {
   org_slug?: string | null;
@@ -15,6 +26,7 @@ export type AnalyticsTrackProps = {
   collection_slug?: string;
   section?: string;
   completed_onboarding_step?: string;
+  feature_name?: ValueOf<typeof FeatureName>;
 };
 
 declare global {

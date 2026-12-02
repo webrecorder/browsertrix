@@ -10,6 +10,8 @@ import { pageHeader } from "@/layouts/pageHeader";
 import { OrgTab, WorkflowTab } from "@/routes";
 import { stringForScopeGroup } from "@/strings/crawl-workflows/scopeGroup";
 import scopeTypeLabels from "@/strings/crawl-workflows/scopeType";
+import { AnalyticsTrackEvent } from "@/trackEvents";
+import { FeatureName, track } from "@/utils/analytics";
 import { tw } from "@/utils/tailwind";
 import { WORKFLOW_PAGE_SCOPES, WORKFLOW_SITE_SCOPES } from "@/utils/workflow";
 
@@ -56,6 +58,10 @@ export class OrgCrawling extends BtrixElement {
                       scopeType:
                         this.appState.userPreferences?.newWorkflowScopeType,
                     });
+
+                    track(AnalyticsTrackEvent.ClickCreateNew, {
+                      feature_name: FeatureName.workflow,
+                    });
                   }}
                 >
                   <sl-icon slot="prefix" name="plus-lg"></sl-icon>
@@ -76,6 +82,10 @@ export class OrgCrawling extends BtrixElement {
                           },
                         ),
                       );
+
+                      track(AnalyticsTrackEvent.ClickCreateNew, {
+                        feature_name: FeatureName.workflow,
+                      });
                     }
                   }}
                 >

@@ -75,8 +75,13 @@ import "./browser-profiles";
 import(/* webpackChunkName: "org" */ "./archived-item-qa/archived-item-qa");
 import(/* webpackChunkName: "org" */ "./workflows-new");
 
-const RESOURCE_NAMES = ["workflow", "collection", "browser-profile", "upload"];
-type ResourceName = (typeof RESOURCE_NAMES)[number];
+const RESOURCE_NAMES = [
+  "workflow",
+  "collection",
+  "browser-profile",
+  "upload",
+] as const;
+export type ResourceName = (typeof RESOURCE_NAMES)[number];
 export type SelectNewDialogEvent = CustomEvent<ResourceName>;
 type ArchivedItemPageParams = {
   itemId?: string;
@@ -352,11 +357,14 @@ export class Org extends BtrixElement {
 
   private getDialogName() {
     const url = new URL(window.location.href);
-    return url.searchParams.get("new");
+    const name = url.searchParams.get("new") || "";
+    return (RESOURCE_NAMES as unknown as string[]).includes(name)
+      ? (name as ResourceName)
+      : "";
   }
 
-  private openDialog(dialogName: string) {
-    if (dialogName && RESOURCE_NAMES.includes(dialogName)) {
+  private openDialog(dialogName: ResourceName) {
+    if (RESOURCE_NAMES.includes(dialogName)) {
       this.openDialogName = dialogName;
       this.isCreateDialogVisible = true;
     }
