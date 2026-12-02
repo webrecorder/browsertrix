@@ -41,10 +41,6 @@ export enum AnalyticsTrackEvent {
   OpenedCrawlingWebsiteGuide = "Opened crawling website guide",
   ClickSearchGuides = "Clicked search guides",
   /**
-   * Behaviors
-   */
-  SelectCustomBehavior = "Select custom behavior",
-  /**
    * Deduplication
    */
   CreateDedupeIndex = "Create dedupe index",

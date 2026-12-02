@@ -27,7 +27,6 @@ export type AnalyticsTrackProps = {
   section?: string;
   completed_onboarding_step?: string;
   feature_name?: ValueOf<typeof FeatureName>;
-  custom_behavior_source?: string;
 };
 
 declare global {
