@@ -26,9 +26,6 @@ export type AnalyticsTrackProps = {
   collection_slug?: string;
   section?: string;
   completed_onboarding_step?: string;
-  plan_name?: string;
-  with_qa_analysis?: boolean;
-  custom_behavior_source?: string;
   feature_name?: ValueOf<typeof FeatureName>;
 };
 
