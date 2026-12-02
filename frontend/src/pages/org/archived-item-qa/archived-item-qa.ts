@@ -37,6 +37,7 @@ import { type UpdatePageApprovalDetail } from "@/features/qa/page-qa-approval";
 import type { SelectDetail } from "@/features/qa/qa-run-dropdown";
 import { pageBack } from "@/layouts/pageHeader";
 import { OrgTab } from "@/routes";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import type {
   APIPaginatedList,
   APIPaginationQuery,
@@ -50,6 +51,7 @@ import {
   type QARun,
 } from "@/types/qa";
 import { SortDirection as APISortDirection } from "@/types/utils";
+import { track } from "@/utils/analytics";
 import { pathForArchivedItem } from "@/utils/archived-items/pathForArchivedItem";
 import {
   isActive,
@@ -1680,6 +1682,9 @@ export class ArchivedItemQA extends BtrixElement {
 
   private async onSubmitReview(e: SubmitEvent) {
     e.preventDefault();
+
+    track(AnalyticsTrackEvent.AddQARating, { item_type: this.itemType });
+
     const form = e.currentTarget as HTMLFormElement;
     const params = serialize(form);
 
