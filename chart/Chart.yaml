@@ -19,6 +19,6 @@ dependencies:
     version: 4.16.5
     repository: "oci://ghcr.io/metacontroller"
   - name: btrix-proxies
-    version: 0.2.0
+    version: 0.2.1
     condition: btrix-proxies.enabled
     repository: file://./proxies/

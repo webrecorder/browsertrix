@@ -10,6 +10,6 @@ dependencies:
   version: 4.16.5
 - name: btrix-proxies
   repository: file://./proxies/
-  version: 0.2.0
-digest: sha256:573ac6e79c47c7ec085caca1741162d452f3b0e15630fa8fc797bc860ae4bca1
-generated: "2026-07-09T16:48:31.591458-07:00"
+  version: 0.2.1
+digest: sha256:c02205c86ca3b0a128bb421b2fa6c2687f691c133b52cad5284efe30b1b4b242
+generated: "2026-12-01T18:07:40.760643-08:00"
