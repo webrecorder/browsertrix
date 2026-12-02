@@ -30,7 +30,7 @@ stringData:
 {{- $_ := set $proxyDict .id $proxyEntry }}
 
 {{- if .ignoreOnFailedSSHTunnel }}
-{{- $_ := set $proxyDict .ignoreOnFailedSSHTunnel "true" }}
+{{- $_ := set $proxyDict "ignoreOnFailedSSHTunnel" .ignoreOnFailedSSHTunnel }}
 {{- end }}
 
 {{- end }}
