@@ -790,7 +790,7 @@ export class BrowserProfilesProfilePage extends BtrixElement {
     });
 
     track(AnalyticsTrackEvent.ClickCreateNew, {
-      feature_name: FeatureName.workflow,
+      feature_name: FeatureName["browser-profile"],
     });
   };
 

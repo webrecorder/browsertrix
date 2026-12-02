@@ -277,7 +277,11 @@ export class NewBrowserProfileDialog extends BtrixElement {
           <sl-button
             variant="success"
             size="small"
-            @click=${() => this.dialog?.submit()}
+            @click=${() => {
+              this.dialog?.submit();
+
+              track(AnalyticsTrackEvent.StartBrowser);
+            }}
           >
             ${msg("Start Browser")}
           </sl-button>

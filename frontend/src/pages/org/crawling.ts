@@ -60,7 +60,7 @@ export class OrgCrawling extends BtrixElement {
                     });
 
                     track(AnalyticsTrackEvent.ClickCreateNew, {
-                      feature_name: FeatureName.collection,
+                      feature_name: FeatureName.workflow,
                     });
                   }}
                 >
@@ -84,7 +84,7 @@ export class OrgCrawling extends BtrixElement {
                       );
 
                       track(AnalyticsTrackEvent.ClickCreateNew, {
-                        feature_name: FeatureName.collection,
+                        feature_name: FeatureName.workflow,
                       });
                     }
                   }}

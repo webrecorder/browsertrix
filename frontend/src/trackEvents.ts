@@ -23,6 +23,10 @@ export enum AnalyticsTrackEvent {
    */
   ExpandWorkflowFormSection = "Expand workflow form section",
   /**
+   * Browser profiles
+   */
+  StartBrowser = "Start browser",
+  /**
    * Onboarding
    */
   CompleteOnboardingStep = "Completed onboarding step",

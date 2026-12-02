@@ -111,7 +111,7 @@ export class FileUploader extends BtrixElement {
         @sl-after-hide=${() => (this.isDialogVisible = false)}
         @sl-request-close=${() => {
           track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
-            feature_name: FeatureName.collection,
+            feature_name: FeatureName.upload,
           });
         }}
       >
@@ -152,7 +152,7 @@ export class FileUploader extends BtrixElement {
             (await this.form).reset();
 
             track(AnalyticsTrackEvent.ExitFormWithoutSaving, {
-              feature_name: FeatureName.collection,
+              feature_name: FeatureName.upload,
             });
           }}
           >${msg("Cancel")}</sl-button
