@@ -23,6 +23,7 @@ import { notSpecified } from "@/layouts/empty";
 import { APIErrorDetail } from "@/types/api";
 import type { SeedConfig } from "@/types/crawler";
 import { APIError } from "@/utils/api";
+import { isNotEqual } from "@/utils/is-not-equal";
 import { tw } from "@/utils/tailwind";
 
 export type CustomBehaviors = SeedConfig["customBehaviors"];
@@ -159,7 +160,7 @@ export class CustomBehaviorsTableRow extends BtrixElement {
   @property({ type: Boolean })
   editable = false;
 
-  @state()
+  @state({ hasChanged: isNotEqual })
   private behavior?: BehaviorBase;
 
   @queryAll(`.${INPUT_CLASSNAME}`)
@@ -221,13 +222,15 @@ export class CustomBehaviorsTableRow extends BtrixElement {
 
   protected updated(changedProperties: PropertyValues): void {
     if (changedProperties.has("behavior") && this.behavior) {
-      this.dispatchEvent(
-        new CustomEvent<ChangeEventDetail>("btrix-change", {
-          detail: {
-            value: stringifyBehavior(this.behavior),
-          },
-        }),
-      );
+      const prevValue = changedProperties.get("behavior");
+      const value = stringifyBehavior(this.behavior);
+
+      if (!prevValue || stringifyBehavior(prevValue as BehaviorBase) !== value)
+        this.dispatchEvent(
+          new CustomEvent<ChangeEventDetail>("btrix-change", {
+            detail: { value },
+          }),
+        );
     }
   }
 
