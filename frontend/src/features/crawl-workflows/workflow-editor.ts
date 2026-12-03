@@ -3595,6 +3595,14 @@ https://archiveweb.page/images/${"logo.svg"}`}
             : WorkflowTab.Settings
         }`,
       );
+
+      if (
+        config.dedupeCollId &&
+        (!this.configId ||
+          this.initialWorkflow?.dedupeCollId !== config.dedupeCollId)
+      ) {
+        track(AnalyticsTrackEvent.EnableWorkflowDedupe);
+      }
     } catch (e) {
       if (isApiError(e)) {
         if (e.details === "crawl_already_running") {

@@ -4,7 +4,9 @@ import { html } from "lit";
 import { when } from "lit/directives/when.js";
 
 import type { Dialog } from "@/components/ui/dialog";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import type { Collection } from "@/types/collection";
+import { track } from "@/utils/analytics";
 
 export function deleteIndexDialog({
   open,
@@ -67,6 +69,8 @@ export function deleteIndexDialog({
         size="small"
         variant="danger"
         @click=${async (e: MouseEvent) => {
+          track(AnalyticsTrackEvent.DeleteDedupeIndex);
+
           const btn = e.currentTarget as SlButton;
           const checkbox = btn
             .closest("btrix-dialog")

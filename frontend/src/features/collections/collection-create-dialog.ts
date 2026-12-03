@@ -244,11 +244,14 @@ export class CollectionCreateDialog extends BtrixElement {
 
     this.isSubmitting = true;
     try {
+      const accessValue =
+        this.selectCollectionAccess?.value || CollectionAccess.Private;
+      const slugValue = slugifyStrict(name);
       const body = JSON.stringify({
         name,
         caption,
         slug: slugifyStrict(name),
-        access: this.selectCollectionAccess?.value || CollectionAccess.Private,
+        access: accessValue,
         defaultThumbnailName: DEFAULT_THUMBNAIL,
       });
       const path = `/orgs/${this.orgId}/collections`;
@@ -275,6 +278,12 @@ export class CollectionCreateDialog extends BtrixElement {
         id: "collection-metadata-status",
       });
       void this.hideDialog();
+
+      if (accessValue === CollectionAccess.Public) {
+        track(AnalyticsTrackEvent.MakeCollectionPublic, {
+          collection_slug: slugValue,
+        });
+      }
     } catch (e) {
       let message = isApiError(e) && e.message;
       if (message === "collection_name_taken") {
