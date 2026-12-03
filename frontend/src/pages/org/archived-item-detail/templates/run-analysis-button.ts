@@ -1,7 +1,9 @@
 import { msg } from "@lit/localize";
 import { html } from "lit";
 
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import { type ArchivedItem } from "@/types/crawler";
+import { track } from "@/utils/analytics";
 import { isArchivingDisabled, type OrgData } from "@/utils/orgs";
 
 export function runAnalysisButton({
@@ -41,7 +43,13 @@ export function runAnalysisButton({
         // This is checked again being 0 explicitly because while QA state is loading, `this.qaRuns` is undefined, and the content change is less when the rightmost button stays non-primary when a run exists.
         runCount === 0 ? "primary" : "default"
       }"
-      @click=${runCallback}
+      @click=${() => {
+        runCallback();
+
+        track(AnalyticsTrackEvent.StartQAAnalysisRun, {
+          item_type: item?.type,
+        });
+      }}
       ?disabled=${!org || archivingDisabled || noPagesToAnalyze}
     >
       <sl-icon slot="prefix" name="microscope" library="app"></sl-icon>

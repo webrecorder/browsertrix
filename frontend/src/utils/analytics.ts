@@ -10,6 +10,7 @@ import type { ValueOf } from "type-fest";
 import { AnalyticsTrackEvent } from "../trackEvents";
 
 import type { ResourceName } from "@/pages/org";
+import type { ArchivedItem } from "@/types/crawler";
 
 export const FeatureName = {
   workflow: "Crawl Workflow",
@@ -27,6 +28,8 @@ export type AnalyticsTrackProps = {
   section?: string;
   completed_onboarding_step?: string;
   feature_name?: ValueOf<typeof FeatureName>;
+  item_type?: ArchivedItem["type"];
+  with_qa_analysis?: boolean;
 };
 
 declare global {

@@ -37,6 +37,7 @@ import { type UpdatePageApprovalDetail } from "@/features/qa/page-qa-approval";
 import type { SelectDetail } from "@/features/qa/qa-run-dropdown";
 import { pageBack } from "@/layouts/pageHeader";
 import { OrgTab } from "@/routes";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import type {
   APIPaginatedList,
   APIPaginationQuery,
@@ -50,6 +51,7 @@ import {
   type QARun,
 } from "@/types/qa";
 import { SortDirection as APISortDirection } from "@/types/utils";
+import { track } from "@/utils/analytics";
 import { pathForArchivedItem } from "@/utils/archived-items/pathForArchivedItem";
 import {
   isActive,
@@ -214,6 +216,13 @@ export class ArchivedItemQA extends BtrixElement {
 
   private get analyzed() {
     return this.selectedFinishedRun && !isActive(this.selectedFinishedRun);
+  }
+
+  private get trackProps() {
+    return {
+      item_type: this.itemType,
+      with_qa_analysis: !!this.selectedFinishedRun,
+    };
   }
 
   private readonly pollTask = new Task(this, {
@@ -545,6 +554,7 @@ export class ArchivedItemQA extends BtrixElement {
               .itemId=${this.itemId}
               .pageId=${this.itemPageId}
               .page=${this.page}
+              .trackProps=${this.trackProps}
               @btrix-show-comments=${() => void this.commentDialog?.show()}
               @btrix-update-page-approval=${this.onUpdatePageApproval}
             ></btrix-page-qa-approval>
@@ -1297,6 +1307,9 @@ export class ArchivedItemQA extends BtrixElement {
 
   private async onSubmitComment(e: SubmitEvent) {
     e.preventDefault();
+
+    track(AnalyticsTrackEvent.AddPageComment, this.trackProps);
+
     const value = this.commentTextarea?.value;
 
     if (!value) return;
@@ -1680,6 +1693,9 @@ export class ArchivedItemQA extends BtrixElement {
 
   private async onSubmitReview(e: SubmitEvent) {
     e.preventDefault();
+
+    track(AnalyticsTrackEvent.AddQARating, this.trackProps);
+
     const form = e.currentTarget as HTMLFormElement;
     const params = serialize(form);
 
