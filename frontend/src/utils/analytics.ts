@@ -27,6 +27,7 @@ export type AnalyticsTrackProps = {
   section?: string;
   completed_onboarding_step?: string;
   feature_name?: ValueOf<typeof FeatureName>;
+  bulk_action_type?: "Delete" | "Add to collection";
 };
 
 declare global {
