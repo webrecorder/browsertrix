@@ -73,6 +73,13 @@ PRESIGN_DURATION_SECONDS = min(PRESIGN_DURATION_MINUTES, PRESIGN_MINUTES_MAX) * 
 # Minimum part size for file uploads
 MIN_UPLOAD_PART_SIZE = 10000000
 
+# Multipart uploads double their part size every UPLOAD_PART_SIZE_STEP parts, up to
+# MAX_UPLOAD_PART_SIZE. S3 allows at most 10,000 parts, so a fixed 10 MB part capped
+# uploads at 102.4 GB. With these values the cap is 750 GB, and a part (held in
+# memory while it is sent) is never larger than 100 MB.
+MAX_UPLOAD_PART_SIZE = 100000000
+UPLOAD_PART_SIZE_STEP = 1000
+
 # enable dedupe by default
 DEDUPE_FEATURE_ENABLED_DEFAULT = is_bool(
     os.environ.get("DEDUPE_FEATURE_ENABLED_DEFAULT")
