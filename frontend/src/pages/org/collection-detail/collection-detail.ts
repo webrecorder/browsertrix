@@ -1,6 +1,7 @@
 import { consume, ContextConsumer, provide } from "@lit/context";
 import { localized, msg, str } from "@lit/localize";
 import { Task, TaskStatus } from "@lit/task";
+import { deepArrayEquals } from "@lit/task/deep-equals.js";
 import clsx from "clsx";
 import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
@@ -34,6 +35,7 @@ import { OrgUploadsContextController } from "@/context/org-uploads/OrgUploadsCon
 import { type OrgUploadEventDetail } from "@/context/org-uploads/types";
 import { viewStateContext, type ViewStateContext } from "@/context/view-state";
 import { ClipboardController } from "@/controllers/clipboard";
+import PollTask from "@/controllers/poll";
 import { SearchParamsValue } from "@/controllers/searchParamsValue";
 import type { BtrixRequestOrgUpdate } from "@/events/btrix-request-org-update";
 import type { CollectionPageHeader } from "@/features/collections/collection-page-header";
@@ -73,7 +75,7 @@ import type { PageSnapshot } from "@/types/page";
 import { SortDirection } from "@/types/utils";
 import { EnableDedupeMethod, FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
-import { isCrawlReplay, renderName } from "@/utils/crawler";
+import { isActive, isCrawlReplay, renderName } from "@/utils/crawler";
 import { indexAvailable, indexInUse, indexUpdating } from "@/utils/dedupe";
 import { isNotEqual } from "@/utils/is-not-equal";
 import { isArchivingDisabled } from "@/utils/orgs";
@@ -83,7 +85,6 @@ import { tw } from "@/utils/tailwind";
 
 import "@/features/collections/collection-page-header";
 
-const ABORT_REASON_THROTTLE = "throttled";
 const INITIAL_ITEMS_PAGE_SIZE = 20;
 const POLL_INTERVAL_SECONDS = 10;
 const POLL_INTERVAL_ACTIVE_SECONDS = 1;
@@ -99,9 +100,6 @@ export class CollectionDetail extends BtrixElement {
 
   @state({ hasChanged: isNotEqual })
   private collection?: Collection;
-
-  @state()
-  private archivedItems?: APIPaginatedList<ArchivedItem>;
 
   @state()
   private openDialogName?: Dialog;
@@ -120,6 +118,12 @@ export class CollectionDetail extends BtrixElement {
 
   @state()
   private replayCurrentView?: { url: string; ts?: string };
+
+  @state()
+  private archivedItemsPagination: APIPaginationQuery = {
+    page: parsePage(new URLSearchParams(location.search).get("itemsPage")),
+    pageSize: INITIAL_ITEMS_PAGE_SIZE,
+  };
 
   @consume({ context: viewStateContext })
   viewState?: ViewStateContext;
@@ -146,15 +150,34 @@ export class CollectionDetail extends BtrixElement {
       const finished = this.#uploadIds.intersection(uploadedIds);
 
       if (finished.size) {
-        void this.fetchArchivedItems();
+        void this.archivedItemsPoll.run();
       }
 
       this.#uploadIds = this.#uploadIds.difference(uploadedIds);
     },
   });
 
-  // Use to cancel requests
-  private getArchivedItemsController: AbortController | null = null;
+  private readonly archivedItemsPoll = new PollTask(this, {
+    task: async ([collectionId, pagination], { signal }) => {
+      if (!collectionId) return;
+
+      const data = await this.getArchivedItems(pagination, signal);
+
+      // Poll only when an upload is in progress
+      if (data.items.some(isActive)) {
+        if (this.archivedItemsPoll.paused) {
+          this.archivedItemsPoll.resume();
+        }
+      } else {
+        this.archivedItemsPoll.pause();
+      }
+
+      return data;
+    },
+    args: () => [this.collectionId, this.archivedItemsPagination] as const,
+    argsEqual: deepArrayEquals,
+    timeoutSeconds: POLL_INTERVAL_SECONDS,
+  });
 
   private timerId?: number;
 
@@ -410,9 +433,6 @@ export class CollectionDetail extends BtrixElement {
     if (changedProperties.has("collectionId")) {
       this.replayEmbed = undefined;
       void this.fetchCollection();
-      void this.fetchArchivedItems({
-        page: parsePage(new URLSearchParams(location.search).get("page")),
-      });
     }
     if (changedProperties.has("collectionTab")) {
       if (this.collectionTab === null) {
@@ -621,10 +641,7 @@ export class CollectionDetail extends BtrixElement {
       </section>
 
       ${choose(this.collectionTab, [
-        [
-          Tab.Items,
-          () => guard([this.archivedItems], this.renderArchivedItems),
-        ],
+        [Tab.Items, this.renderArchivedItems],
         [Tab.About, () => this.renderAbout()],
         [
           Tab.Deduplication,
@@ -781,7 +798,7 @@ export class CollectionDetail extends BtrixElement {
         )}
         @sl-hide=${() => this.editing.setValue(null)}
         @btrix-collection-saved=${async () => {
-          void this.fetchArchivedItems();
+          void this.archivedItemsPoll.run();
           await this.fetchCollection();
           await this.updateComplete;
 
@@ -1298,65 +1315,83 @@ export class CollectionDetail extends BtrixElement {
     `;
   }
 
-  private readonly renderArchivedItems = () =>
-    html`<section>
-      ${when(
-        this.archivedItems,
-        () => {
-          const { items, page, total, pageSize } = this.archivedItems!;
-          const hasItems = items.length;
-          return html`
-            <section>
-              ${hasItems
-                ? this.renderArchivedItemsList()
-                : this.renderEmptyState()}
-            </section>
-            ${when(
-              hasItems || page > 1,
-              () => html`
-                <footer class="mt-6 flex justify-center">
-                  <btrix-pagination
-                    page=${page}
-                    totalCount=${total}
-                    size=${pageSize}
-                    @page-change=${async (e: PageChangeEvent) => {
-                      await this.fetchArchivedItems({
-                        page: e.detail.page,
-                      });
+  private readonly renderArchivedItems = () => {
+    const list = (archivedItems: typeof this.archivedItemsPoll.value) =>
+      guard([archivedItems], () => {
+        if (!archivedItems) return;
 
-                      // Scroll to top of list
-                      // TODO once deep-linking is implemented, scroll to top of pushstate
-                      this.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  ></btrix-pagination>
-                </footer>
-              `,
-            )}
-          `;
-        },
-        this.renderSpinner,
-      )}
-    </section>`;
+        const { items, page, total, pageSize } = archivedItems;
+        const hasItems = items.length;
+        return html`
+          <section>
+            ${hasItems
+              ? this.renderArchivedItemsList()
+              : this.renderEmptyState()}
+          </section>
+          ${when(
+            hasItems || page > 1,
+            () => html`
+              <footer class="mt-6 flex justify-center">
+                <btrix-pagination
+                  name="itemsPage"
+                  page=${page}
+                  totalCount=${total}
+                  size=${pageSize}
+                  @page-change=${async (e: PageChangeEvent) => {
+                    this.archivedItemsPagination = {
+                      ...this.archivedItemsPagination,
+                      page: e.detail.page,
+                    };
+                    await this.archivedItemsPoll.taskComplete;
+
+                    // Scroll to top of list
+                    // TODO once deep-linking is implemented, scroll to top of pushstate
+                    this.scrollIntoView({ behavior: "smooth" });
+                  }}
+                ></btrix-pagination>
+              </footer>
+            `,
+          )}
+        `;
+      });
+
+    const error = () =>
+      html` <btrix-alert id="formError" variant="danger">
+        ${msg(
+          "Something unexpected went wrong while retrieving archived items.",
+        )}
+      </btrix-alert>`;
+
+    return html`<section>
+      ${this.archivedItemsPoll.render({
+        complete: list,
+        pending: () =>
+          this.archivedItemsPoll.value
+            ? list(this.archivedItemsPoll.value)
+            : this.renderSpinner(),
+        error,
+      })}
+    </section> `;
+  };
 
   private renderArchivedItemsList() {
-    if (!this.archivedItems) return;
+    const archivedItems = this.archivedItemsPoll.value;
+
+    if (!archivedItems) return;
 
     return html`
       <btrix-archived-item-list>
         <btrix-table-header-cell slot="actionCell" class="p-0">
           <span class="sr-only">${msg("Row actions")}</span>
         </btrix-table-header-cell>
-        ${repeat(
-          this.archivedItems.items,
-          ({ id }) => id,
-          this.renderArchivedItem,
-        )}
+        ${repeat(archivedItems.items, ({ id }) => id, this.renderArchivedItem)}
       </btrix-archived-item-list>
     `;
   }
 
   private renderEmptyState() {
-    const notFound = this.archivedItems?.page && this.archivedItems.page > 1;
+    const archivedItems = this.archivedItemsPoll.value;
+    const notFound = archivedItems?.page && archivedItems.page > 1;
 
     return panelBody({
       content: emptyMessage({
@@ -1613,44 +1648,6 @@ export class CollectionDetail extends BtrixElement {
     return collectionSchema.parse(data);
   }
 
-  /**
-   * Fetch web captures and update internal state
-   */
-  private async fetchArchivedItems(params?: APIPaginationQuery): Promise<void> {
-    this.cancelInProgressGetArchivedItems();
-    try {
-      this.archivedItems = await this.getArchivedItems({
-        ...params,
-        page:
-          params?.page ||
-          this.archivedItems?.page ||
-          parsePage(new URLSearchParams(location.search).get("page")),
-        pageSize:
-          params?.pageSize ||
-          this.archivedItems?.pageSize ||
-          INITIAL_ITEMS_PAGE_SIZE,
-      });
-    } catch (e) {
-      if ((e as Error).name === "AbortError") {
-        console.debug("Fetch web captures aborted to throttle");
-      } else {
-        this.notify.toast({
-          message: msg("Sorry, couldn’t retrieve web captures at this time."),
-          variant: "danger",
-          icon: "exclamation-octagon",
-          id: "update",
-        });
-      }
-    }
-  }
-
-  private cancelInProgressGetArchivedItems() {
-    if (this.getArchivedItemsController) {
-      this.getArchivedItemsController.abort(ABORT_REASON_THROTTLE);
-      this.getArchivedItemsController = null;
-    }
-  }
-
   private async getArchivedItems<T extends "crawl" | "upload">(
     params?: Partial<{
       crawlType: T;
@@ -1688,8 +1685,6 @@ export class CollectionDetail extends BtrixElement {
         },
       );
 
-      const { page, items } = this.archivedItems!;
-
       this.notify.toast({
         message: msg(str`Successfully removed item from Collection.`),
         variant: "success",
@@ -1697,10 +1692,21 @@ export class CollectionDetail extends BtrixElement {
         id: "update",
       });
       void this.fetchCollection();
-      void this.fetchArchivedItems({
-        // Update page if last item
-        page: items.length === 1 && page > 1 ? page - 1 : page,
-      });
+
+      const archivedItems = this.archivedItemsPoll.value;
+
+      if (archivedItems) {
+        const { page, items } = archivedItems;
+
+        this.archivedItemsPagination = {
+          ...this.archivedItemsPagination,
+
+          // Update page if last item
+          page: items.length === 1 && page > 1 ? page - 1 : page,
+        };
+      } else {
+        void this.archivedItemsPoll.run();
+      }
     } catch (e) {
       console.debug((e as Error | undefined)?.message);
       this.notify.toast({
