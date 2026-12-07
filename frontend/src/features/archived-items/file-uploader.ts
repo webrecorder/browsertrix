@@ -47,7 +47,7 @@ export type FileUploaderUploadedEvent = CustomEvent<{
  * ></btrix-file-uploader>
  * ```
  *
- * @event request-CollectionSavedEvent
+ * @fires btrix-org-upload
  */
 @customElement("btrix-file-uploader")
 @localized()

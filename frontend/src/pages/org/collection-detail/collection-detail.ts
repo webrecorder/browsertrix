@@ -1,4 +1,4 @@
-import { consume, provide } from "@lit/context";
+import { consume, ContextConsumer, provide } from "@lit/context";
 import { localized, msg, str } from "@lit/localize";
 import { Task, TaskStatus } from "@lit/task";
 import clsx from "clsx";
@@ -29,6 +29,9 @@ import { getThumbnailBlob } from "./utils/getThumbnailBlob";
 import { BtrixElement } from "@/classes/BtrixElement";
 import type { MarkdownEditor } from "@/components/ui/markdown-editor";
 import { parsePage, type PageChangeEvent } from "@/components/ui/pagination";
+import orgUploadsContext from "@/context/org-uploads";
+import { OrgUploadsContextController } from "@/context/org-uploads/OrgUploadsContextController";
+import { type OrgUploadEventDetail } from "@/context/org-uploads/types";
 import { viewStateContext, type ViewStateContext } from "@/context/view-state";
 import { ClipboardController } from "@/controllers/clipboard";
 import { SearchParamsValue } from "@/controllers/searchParamsValue";
@@ -130,6 +133,25 @@ export class CollectionDetail extends BtrixElement {
 
   @query("btrix-markdown-editor")
   private readonly descriptionEditor?: MarkdownEditor | null;
+
+  #uploadIds = new Set<string>();
+
+  readonly #orgUploads = new ContextConsumer(this, {
+    context: orgUploadsContext,
+    subscribe: true,
+    callback: (value) => {
+      const { uploaded } = OrgUploadsContextController.uploadsByStatus(value);
+
+      const uploadedIds = new Set(uploaded.map(({ uploadId }) => uploadId));
+      const finished = this.#uploadIds.intersection(uploadedIds);
+
+      if (finished.size) {
+        void this.fetchArchivedItems();
+      }
+
+      this.#uploadIds = this.#uploadIds.difference(uploadedIds);
+    },
+  });
 
   // Use to cancel requests
   private getArchivedItemsController: AbortController | null = null;
@@ -787,6 +809,15 @@ export class CollectionDetail extends BtrixElement {
           <btrix-file-uploader
             .collection=${collection}
             ?open=${this.openDialogName === "uploadItem"}
+            @btrix-org-upload=${(e: CustomEvent<OrgUploadEventDetail>) => {
+              const { uploadId } = e.detail;
+
+              if (uploadId) {
+                this.#uploadIds.add(uploadId);
+              } else {
+                console.debug("no uploadId");
+              }
+            }}
             @sl-after-hide=${(e: CustomEvent) => {
               e.stopPropagation();
               this.openDialogName = undefined;
