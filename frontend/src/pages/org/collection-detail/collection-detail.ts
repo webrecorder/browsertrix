@@ -552,7 +552,8 @@ export class CollectionDetail extends BtrixElement {
                   >
                     <sl-button
                       size="small"
-                      ?disabled=${isArchivingDisabled(this.org)}
+                      ?disabled=${!this.collection ||
+                      isArchivingDisabled(this.org)}
                       @click=${() => {
                         this.openDialogName = "uploadItem";
 
@@ -780,14 +781,19 @@ export class CollectionDetail extends BtrixElement {
         }}
       ></btrix-collection-edit-dialog>
 
-      <btrix-file-uploader
-        ?open=${this.openDialogName === "uploadItem"}
-        @sl-after-hide=${(e: CustomEvent) => {
-          e.stopPropagation();
-          this.openDialogName = undefined;
-        }}
-      ></btrix-file-uploader>
-
+      ${when(
+        this.collection,
+        (collection) => html`
+          <btrix-file-uploader
+            .collection=${collection}
+            ?open=${this.openDialogName === "uploadItem"}
+            @sl-after-hide=${(e: CustomEvent) => {
+              e.stopPropagation();
+              this.openDialogName = undefined;
+            }}
+          ></btrix-file-uploader>
+        `,
+      )}
       ${createIndexDialog({
         open: this.openDialogName === "createIndex",
         collection: this.collection,
