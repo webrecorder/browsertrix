@@ -80,7 +80,7 @@ const bytes = 5 * 1000 * 1000;
 msg(str`This file exceeds the maximum of ${bytes} bytes.`).
 ```
 
-Dates and numbers should be localized and pluralized in source code before being assigned to the message string.
+Multi-word variable names should follow the `snake_case` convention, in which spaces are replaced with an underscore (`_`). Dates and numbers should be localized and pluralized in source code before being assigned to the message string.
 
 For example:
 
