@@ -588,12 +588,13 @@ export class CollectionDetail extends BtrixElement {
               () => html`
                 <sl-button-group label=${msg("Archived Items Toolbar")}>
                   <sl-tooltip
-                    content=${msg("Upload WACZ")}
-                    placement="left"
+                    content=${msg("Import Archived Item")}
+                    placement="bottom"
                     hoist
                   >
-                    <sl-button
-                      size="small"
+                    <sl-icon-button
+                      name="upload"
+                      label=${msg("Upload")}
                       ?disabled=${!this.collection ||
                       isArchivingDisabled(this.org)}
                       @click=${() => {
@@ -603,23 +604,21 @@ export class CollectionDetail extends BtrixElement {
                           feature_name: FeatureName.upload,
                         });
                       }}
-                    >
-                      <sl-icon
-                        slot="prefix"
-                        name="upload"
-                        label=${msg("Upload")}
-                      ></sl-icon>
-                    </sl-button>
+                    ></sl-icon-button>
                   </sl-tooltip>
-                  <sl-button
-                    size="small"
-                    @click=${() =>
-                      this.editing.setValue(EditingSearchParamValue.Items)}
-                    ?disabled=${!this.collection}
+                  <sl-tooltip
+                    content=${msg("Configure Items")}
+                    placement="bottom"
+                    hoist
                   >
-                    <sl-icon name="ui-checks" slot="prefix"></sl-icon>
-                    ${msg("Configure Items")}
-                  </sl-button>
+                    <sl-icon-button
+                      name="ui-checks"
+                      label=${msg("Configure Items")}
+                      @click=${() =>
+                        this.editing.setValue(EditingSearchParamValue.Items)}
+                      ?disabled=${!this.collection}
+                    ></sl-icon-button>
+                  </sl-tooltip>
                 </sl-button-group>
               `,
             ],
@@ -1317,7 +1316,7 @@ export class CollectionDetail extends BtrixElement {
 
   private readonly renderArchivedItems = () => {
     const list = (archivedItems: typeof this.archivedItemsPoll.value) =>
-      guard([archivedItems], () => {
+      guard([this.collection, archivedItems], () => {
         if (!archivedItems) return;
 
         const { items, page, total, pageSize } = archivedItems;
@@ -1409,12 +1408,31 @@ export class CollectionDetail extends BtrixElement {
                 <sl-button
                   size="small"
                   variant="primary"
+                  ?disabled=${!this.collection}
                   @click=${() =>
                     this.editing.setValue(EditingSearchParamValue.Items)}
                 >
                   <sl-icon name="ui-checks" slot="prefix"></sl-icon>
-                  ${msg("Add Archived Items")}
+                  ${msg("Select Archived Items")}
                 </sl-button>
+                ${when(
+                  !isArchivingDisabled(this.org),
+                  () =>
+                    html` <sl-button
+                      size="small"
+                      ?disabled=${!this.collection}
+                      @click=${() => {
+                        this.openDialogName = "uploadItem";
+
+                        track(AnalyticsTrackEvent.ClickCreateNew, {
+                          feature_name: FeatureName.upload,
+                        });
+                      }}
+                    >
+                      <sl-icon name="upload" slot="prefix"></sl-icon>
+                      ${msg("Import Archived Item")}
+                    </sl-button>`,
+                )}
               `
             : undefined,
       }),
