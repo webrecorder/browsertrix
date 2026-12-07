@@ -414,10 +414,10 @@ class BaseCrawlOps:
         """Acquire crawl for deletion
 
         If the crawl has already been marked as deleting within the
-        previous 2 minutes, return None instead, as another deletion
+        previous 10 minutes, return None instead, as another deletion
         attempt is likely in-progress.
         """
-        deleting_timestamp_expiry = dt_now() - timedelta(minutes=2)
+        deleting_timestamp_expiry = dt_now() - timedelta(minutes=10)
         res = await self.crawls.find_one_and_update(
             {
                 "_id": crawl_id,
