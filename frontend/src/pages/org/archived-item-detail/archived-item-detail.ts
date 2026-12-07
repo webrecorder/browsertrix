@@ -41,6 +41,7 @@ import {
 import { panelBody } from "@/layouts/panel";
 import { Tab as CollectionTab } from "@/pages/org/collection-detail/types";
 import { CommonTab, OrgTab, WorkflowTab } from "@/routes";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import {
   APIErrorDetail,
   type APIPaginatedList,
@@ -58,6 +59,7 @@ import type {
 import type { QARun } from "@/types/qa";
 import { SortDirection } from "@/types/utils";
 import type { StorageSeedFile } from "@/types/workflow";
+import { track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 import {
   isActive,
@@ -1580,6 +1582,10 @@ export class ArchivedItemDetail extends BtrixElement {
             @click=${async () => {
               await this.stopQARun();
               void this.stopQARunDialog?.hide();
+
+              track(AnalyticsTrackEvent.StopQAAnalysisRun, {
+                item_type: this.itemType,
+              });
             }}
             >${msg("Stop Analysis")}</sl-button
           >
@@ -1605,6 +1611,10 @@ export class ArchivedItemDetail extends BtrixElement {
             @click=${async () => {
               await this.cancelQARun();
               void this.cancelQARunDialog?.hide();
+
+              track(AnalyticsTrackEvent.CancelQAAnalysisRun, {
+                item_type: this.itemType,
+              });
             }}
             >${msg("Cancel Analysis")}</sl-button
           >
