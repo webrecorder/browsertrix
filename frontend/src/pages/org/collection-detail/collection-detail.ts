@@ -68,11 +68,12 @@ import type { CrawlState } from "@/types/crawlState";
 import type { DedupeIndexState } from "@/types/dedupe";
 import type { PageSnapshot } from "@/types/page";
 import { SortDirection } from "@/types/utils";
-import { EnableDedupeMethod, track } from "@/utils/analytics";
+import { EnableDedupeMethod, FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 import { isCrawlReplay, renderName } from "@/utils/crawler";
 import { indexAvailable, indexInUse, indexUpdating } from "@/utils/dedupe";
 import { isNotEqual } from "@/utils/is-not-equal";
+import { isArchivingDisabled } from "@/utils/orgs";
 import { pluralOf } from "@/utils/pluralize";
 import { formatRwpTimestamp } from "@/utils/replay";
 import { tw } from "@/utils/tailwind";
@@ -543,15 +544,40 @@ export class CollectionDetail extends BtrixElement {
             [
               Tab.Items,
               () => html`
-                <sl-button
-                  size="small"
-                  @click=${() =>
-                    this.editing.setValue(EditingSearchParamValue.Items)}
-                  ?disabled=${!this.collection}
-                >
-                  <sl-icon name="ui-checks" slot="prefix"></sl-icon>
-                  ${msg("Configure Items")}
-                </sl-button>
+                <sl-button-group label=${msg("Archived Items Toolbar")}>
+                  <sl-tooltip
+                    content=${msg("Upload WACZ")}
+                    placement="left"
+                    hoist
+                  >
+                    <sl-button
+                      size="small"
+                      ?disabled=${isArchivingDisabled(this.org)}
+                      @click=${() => {
+                        this.openDialogName = "uploadItem";
+
+                        track(AnalyticsTrackEvent.ClickCreateNew, {
+                          feature_name: FeatureName.upload,
+                        });
+                      }}
+                    >
+                      <sl-icon
+                        slot="prefix"
+                        name="upload"
+                        label=${msg("Upload")}
+                      ></sl-icon>
+                    </sl-button>
+                  </sl-tooltip>
+                  <sl-button
+                    size="small"
+                    @click=${() =>
+                      this.editing.setValue(EditingSearchParamValue.Items)}
+                    ?disabled=${!this.collection}
+                  >
+                    <sl-icon name="ui-checks" slot="prefix"></sl-icon>
+                    ${msg("Configure Items")}
+                  </sl-button>
+                </sl-button-group>
               `,
             ],
           ]),
@@ -753,6 +779,14 @@ export class CollectionDetail extends BtrixElement {
           void this.fetchCollection();
         }}
       ></btrix-collection-edit-dialog>
+
+      <btrix-file-uploader
+        ?open=${this.openDialogName === "uploadItem"}
+        @sl-after-hide=${(e: CustomEvent) => {
+          e.stopPropagation();
+          this.openDialogName = undefined;
+        }}
+      ></btrix-file-uploader>
 
       ${createIndexDialog({
         open: this.openDialogName === "createIndex",

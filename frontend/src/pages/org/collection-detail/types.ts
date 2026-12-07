@@ -11,6 +11,7 @@ export type Dialog =
   | "delete"
   | "edit"
   | "removeItem"
+  | "uploadItem"
   | "createIndex"
   | "purgeIndex"
   | "deleteIndex";
