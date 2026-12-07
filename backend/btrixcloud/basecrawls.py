@@ -470,13 +470,13 @@ class BaseCrawlOps:
                 if type_ == "crawl" and not crawl.finished:
                     await self.shutdown_crawl(crawl_id, org, graceful=False)
 
-                # Delete associated data from the database
-                await self.page_ops.delete_crawl_pages(crawl_id, org.id)
-                await self.crawl_log_ops.delete_crawl_logs(crawl_id, org.id)
-
                 # Delete crawl files
                 crawl_size, _ = await self._delete_crawl_files(crawl, org)
                 size += crawl_size
+
+                # Delete associated data from the database
+                await self.page_ops.delete_crawl_pages(crawl_id, org.id)
+                await self.crawl_log_ops.delete_crawl_logs(crawl_id, org.id)
 
                 if type_ == "crawl":
                     await self.delete_all_crawl_qa_files(crawl_id, org)
