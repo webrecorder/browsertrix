@@ -236,7 +236,7 @@ async def test_delete_crawls_owner_marks_deleted(upload_ops: UploadOps):
             "type": "upload",
             "$or": [
                 {"deleting": None},
-                {"deleting": {"$lt": fixed_now - timedelta(minutes=2)}},
+                {"deleting": {"$lt": fixed_now - timedelta(minutes=10)}},
             ],
         },
         {"$set": {"deleting": fixed_now}},
