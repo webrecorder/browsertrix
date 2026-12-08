@@ -475,6 +475,7 @@ class BaseCrawlOps:
                 crawl_size, file_failures = await self._delete_crawl_files(crawl, org)
                 size += crawl_size
 
+                qa_file_failures = []
                 if type_ == "crawl":
                     qa_file_failures = await self.delete_all_crawl_qa_files(
                         crawl_id, org
@@ -527,7 +528,7 @@ class BaseCrawlOps:
                         )
                     )
             # pylint: disable=broad-exception-caught
-            except Exception as exc:
+            except Exception:
                 logger.exception(
                     "crawl_deletion_failure",
                     crawl_id=crawl_id,
