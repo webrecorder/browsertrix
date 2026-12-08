@@ -128,6 +128,9 @@ export class CollectionDetail extends BtrixElement {
     pageSize: INITIAL_ITEMS_PAGE_SIZE,
   };
 
+  @state({ hasChanged: isNotEqual })
+  private uploadIds = new Set<string>();
+
   @consume({ context: viewStateContext })
   viewState?: ViewStateContext;
 
@@ -141,8 +144,6 @@ export class CollectionDetail extends BtrixElement {
   @query("btrix-markdown-editor")
   private readonly descriptionEditor?: MarkdownEditor | null;
 
-  #uploadIds = new Set<string>();
-
   readonly #orgUploads = new ContextConsumer(this, {
     context: orgUploadsContext,
     subscribe: true,
@@ -152,9 +153,9 @@ export class CollectionDetail extends BtrixElement {
 
       const uploadedIds = new Set(uploaded.map(({ uploadId }) => uploadId));
       const canceledIds = new Set(canceled.map(({ uploadId }) => uploadId));
-      const finished = this.#uploadIds.intersection(uploadedIds);
+      const finished = this.uploadIds.intersection(uploadedIds);
 
-      this.#uploadIds = this.#uploadIds
+      this.uploadIds = this.uploadIds
         .difference(uploadedIds)
         .difference(canceledIds);
 
@@ -650,15 +651,14 @@ export class CollectionDetail extends BtrixElement {
 
       <section
         class=${clsx(
+          tw`relative`,
           this.collectionTab === Tab.Replay
             ? tw`overflow-hidden rounded-lg`
             : // Always render replay to keep reference for thumbnails and reload
               tw`offscreen`,
         )}
       >
-        ${when(this.collection, this.guardedRenderReplay, () =>
-          rwpSkeleton(false),
-        )}
+        ${this.guardedRenderReplay()}
       </section>
 
       ${choose(this.collectionTab, [
@@ -851,7 +851,7 @@ export class CollectionDetail extends BtrixElement {
               const { uploadId } = e.detail;
 
               if (uploadId) {
-                this.#uploadIds.add(uploadId);
+                this.uploadIds.add(uploadId);
               } else {
                 console.debug("no uploadId");
               }
@@ -1344,8 +1344,10 @@ export class CollectionDetail extends BtrixElement {
       const hasItems = items.length;
 
       return html`
-        <section>
-          ${hasItems ? this.renderArchivedItemsList() : this.renderEmptyState()}
+        <section class="relative">
+          ${hasItems
+            ? this.renderArchivedItemsList()
+            : html`${this.renderEmptyState()}${this.renderImportingOverlay()}`}
         </section>
         ${when(
           hasItems || page > 1,
@@ -1459,6 +1461,15 @@ export class CollectionDetail extends BtrixElement {
     });
   }
 
+  private renderImportingOverlay() {
+    if (!this.uploadIds.size) return;
+
+    return updatingOverlay({
+      message: msg("Importing..."),
+      class: tw`rounded-lg`,
+    });
+  }
+
   private readonly renderArchivedItem = (
     item: ArchivedItem,
     _idx: number,
@@ -1507,18 +1518,23 @@ export class CollectionDetail extends BtrixElement {
     </btrix-archived-item-list-item>
   `;
 
-  private readonly guardedRenderReplay = (collection: Collection) => {
-    return guard([collection.crawlCount, this.replayEmbed], () =>
-      collection.crawlCount
-        ? html`<div class="relative">
-            ${guard([this.collectionId], this.renderReplay)}
-            ${when(
-              !this.replayEmbed,
-              () => html`<div class="absolute inset-0">${rwpSkeleton()}</div>`,
-            )}
-          </div>`
-        : this.renderEmptyState(),
-    );
+  private readonly guardedRenderReplay = () => {
+    const hasItems = this.archivedItemsPoll.value?.total;
+
+    return html`<div class=${clsx(!hasItems && tw`offscreen`)}>
+        ${guard([this.collectionId], this.renderReplay)}
+      </div>
+
+      ${when(
+        this.archivedItemsPoll.value,
+        (archivedItems) =>
+          archivedItems.total
+            ? this.replayEmbed
+              ? nothing
+              : rwpSkeleton()
+            : html`${this.renderEmptyState()}${this.renderImportingOverlay()}`,
+        this.renderSpinner,
+      )}`;
   };
 
   private readonly renderReplay = () => {
