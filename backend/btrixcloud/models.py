@@ -3560,6 +3560,7 @@ class DeletedResponseQuota(DeletedResponse):
     """Response for delete API endpoints"""
 
     storageQuotaReached: bool
+    failures: list[str] = []
 
 
 # ============================================================================
@@ -3574,6 +3575,7 @@ class DeletedCountResponseQuota(DeletedCountResponse):
     """Response for delete API endpoints"""
 
     storageQuotaReached: bool
+    failures: list[str] = []
 
 
 # ============================================================================

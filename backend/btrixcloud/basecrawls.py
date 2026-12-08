@@ -449,7 +449,7 @@ class BaseCrawlOps:
         delete_list: DeleteCrawlList,
         type_: TYPE_CRAWL_TYPES,
         user: User | None = None,
-    ) -> tuple[int, dict[UUID, dict[str, int]], bool]:
+    ) -> tuple[int, dict[UUID, dict[str, int]], list[str], bool]:
         """Delete a list of crawls by id for given org"""
         cids_to_update: dict[UUID, dict[str, int]] = {}
         colls_to_update: dict[UUID, list[str]] = {}
@@ -457,6 +457,7 @@ class BaseCrawlOps:
         size = 0
 
         deleted_crawl_ids = []
+        failure_crawl_ids = []
 
         # First, check all permissions before deleting anything
         await self.assert_crawl_deletion_permissions(org, delete_list, type_, user)
@@ -471,11 +472,16 @@ class BaseCrawlOps:
                     await self.shutdown_crawl(crawl_id, org, graceful=False)
 
                 # Delete crawl files
-                crawl_size, _ = await self._delete_crawl_files(crawl, org)
+                crawl_size, file_failures = await self._delete_crawl_files(crawl, org)
                 size += crawl_size
 
                 if type_ == "crawl":
-                    await self.delete_all_crawl_qa_files(crawl_id, org)
+                    qa_file_failures = await self.delete_all_crawl_qa_files(
+                        crawl_id, org
+                    )
+
+                if file_failures or qa_file_failures:
+                    raise OSError("Error deleting crawl files from s3 storage")
 
                 # Delete associated data from the database
                 await self.page_ops.delete_crawl_pages(crawl_id, org.id)
@@ -503,6 +509,23 @@ class BaseCrawlOps:
                             "size": crawl_size,
                             "successful": 1 if successful else 0,
                         }
+
+                # Now that everything else associated with this crawl is deleted,
+                # we're safe to include it in the crawls mdb delete_many
+                deleted_crawl_ids.append(crawl_id)
+
+                if type_ == "crawl":
+                    run_async_task(
+                        self.event_webhook_ops.create_crawl_deleted_notification(
+                            crawl_id, org
+                        )
+                    )
+                if type_ == "upload":
+                    run_async_task(
+                        self.event_webhook_ops.create_upload_deleted_notification(
+                            crawl_id, org
+                        )
+                    )
             # pylint: disable=broad-exception-caught
             except Exception as exc:
                 logger.exception(
@@ -512,31 +535,12 @@ class BaseCrawlOps:
                     oid=org.id,
                 )
                 await self.unset_deleting_timestamp(crawl_id, org.id)
-                raise HTTPException(
-                    status_code=400, detail="file_deletion_error"
-                ) from exc
-
-            # Now that everything else associated with this crawl is deleted,
-            # we're safe to include it in the crawls mdb delete_many
-            deleted_crawl_ids.append(crawl_id)
-
-            if type_ == "crawl":
-                run_async_task(
-                    self.event_webhook_ops.create_crawl_deleted_notification(
-                        crawl_id, org
-                    )
-                )
-            if type_ == "upload":
-                run_async_task(
-                    self.event_webhook_ops.create_upload_deleted_notification(
-                        crawl_id, org
-                    )
-                )
+                failure_crawl_ids.append(crawl_id)
 
         quota_reached = self.orgs.storage_quota_reached(org)
 
         if not deleted_crawl_ids:
-            return 0, {}, quota_reached
+            return 0, {}, failure_crawl_ids, quota_reached
 
         # Delete the crawl records from the database
         query = {"_id": {"$in": deleted_crawl_ids}, "oid": org.id, "type": type_}
@@ -548,7 +552,7 @@ class BaseCrawlOps:
         for coll_id, coll_crawl_ids in colls_to_update.items():
             await self.colls.update_collection_post_remove(coll_id, coll_crawl_ids, org)
 
-        return res.deleted_count, cids_to_update, quota_reached
+        return res.deleted_count, cids_to_update, failure_crawl_ids, quota_reached
 
     async def _delete_crawl_files(
         self, crawl: BaseCrawl | QARun, org: Organization
@@ -608,15 +612,20 @@ class BaseCrawlOps:
                 oid, -deleted_file_size, "crawl", active_crawl=True
             )
 
-    async def delete_all_crawl_qa_files(self, crawl_id: str, org: Organization):
+    async def delete_all_crawl_qa_files(
+        self, crawl_id: str, org: Organization
+    ) -> list[str]:
         """Delete files for all qa runs in a crawl"""
+        file_failures = []
         crawl_raw = await self.get_crawl_raw(crawl_id)
         qa_finished = crawl_raw.get("qaFinished", {})
         for qa_run_raw in qa_finished.values():
             qa_run = QARun(**qa_run_raw)
-            await self._delete_crawl_files(
-                qa_run, org
-            )  # failures logged, not raised here
+            _, qa_run_failures = await self._delete_crawl_files(qa_run, org)
+            if qa_run_failures:
+                file_failures.extend(qa_run_failures)
+
+        return file_failures
 
     async def _resolve_crawl_refs(
         self,
@@ -1060,10 +1069,12 @@ class BaseCrawlOps:
         delete_list: DeleteCrawlList,
         org: Organization,
         user: User | None = None,
-    ) -> dict[str, bool]:
+    ) -> DeletedResponseQuota:
         """Delete uploaded crawls"""
         crawls: list[str] = []
         uploads: list[str] = []
+
+        failure_crawl_ids = []
 
         for crawl_id in delete_list.crawl_ids:
             try:
@@ -1084,10 +1095,13 @@ class BaseCrawlOps:
 
         if crawls:
             crawl_delete_list = DeleteCrawlList(crawl_ids=crawls)
-            deleted, cids_to_update, quota_reached = await self.delete_crawls(
+            deleted, cids_to_update, failures, quota_reached = await self.delete_crawls(
                 org, crawl_delete_list, "crawl", user
             )
             deleted_count += deleted
+
+            if failures:
+                failure_crawl_ids.extend(failures)
 
             for cid, cid_dict in cids_to_update.items():
                 cid_size = cid_dict["size"]
@@ -1099,12 +1113,21 @@ class BaseCrawlOps:
 
         if uploads:
             upload_delete_list = DeleteCrawlList(crawl_ids=uploads)
-            deleted, _, quota_reached = await self.delete_crawls(
+            deleted, _, failures, quota_reached = await self.delete_crawls(
                 org, upload_delete_list, "upload", user
             )
             deleted_count += deleted
 
-        return {"deleted": True, "storageQuotaReached": quota_reached}
+            if failures:
+                failure_crawl_ids.extend(failures)
+
+        logger.debug("crawls_all_types_deleted", count=deleted_count, oid=org.id)
+
+        return DeletedResponseQuota(
+            deleted=True,
+            storageQuotaReached=quota_reached,
+            failures=failure_crawl_ids,
+        )
 
     async def get_all_crawl_search_values(
         self,

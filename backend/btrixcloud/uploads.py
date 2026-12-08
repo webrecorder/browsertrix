@@ -739,11 +739,15 @@ class UploadOps(BaseCrawlOps):
         delete_list: DeleteCrawlList,
         org: Organization,
         user: User | None = None,
-    ):
+    ) -> DeletedResponseQuota:
         """Delete uploaded crawls"""
-        _, _, quota_reached = await self.delete_crawls(org, delete_list, "upload", user)
+        _, _, failures, quota_reached = await self.delete_crawls(
+            org, delete_list, "upload", user
+        )
 
-        return {"deleted": True, "storageQuotaReached": quota_reached}
+        return DeletedResponseQuota(
+            deleted=True, storageQuotaReached=quota_reached, failures=failures
+        )
 
 
 # ============================================================================

@@ -432,12 +432,15 @@ class CrawlOps(BaseCrawlOps):
         delete_list: DeleteCrawlList,
         type_="crawl",
         user: User | None = None,
-    ) -> tuple[int, dict[UUID, dict[str, int]], bool]:
+    ) -> DeletedCountResponseQuota:
         """Delete a list of crawls by id for given org"""
 
-        count, cids_to_update, quota_reached = await super().delete_crawls(
-            org, delete_list, type_, user
-        )
+        (
+            count,
+            cids_to_update,
+            failure_crawl_ids,
+            quota_reached,
+        ) = await super().delete_crawls(org, delete_list, type_, user)
 
         for cid, cid_dict in cids_to_update.items():
             cid_size = cid_dict["size"]
@@ -447,7 +450,9 @@ class CrawlOps(BaseCrawlOps):
                 cid, -cid_size, -cid_inc, -cid_successful
             )
 
-        return count, cids_to_update, quota_reached
+        return DeletedCountResponseQuota(
+            deleted=count, storageQuotaReached=quota_reached, failures=failure_crawl_ids
+        )
 
     # pylint: disable=too-many-arguments
     async def add_new_crawl(
@@ -1555,12 +1560,7 @@ def init_crawls_api(
         user: User = Depends(user_dep),
         org: Organization = Depends(org_crawl_dep),
     ):
-        count, _, quota_reached = await ops.delete_crawls(
-            org, delete_list, "crawl", user
-        )
-        return DeletedCountResponseQuota(
-            deleted=count, storageQuotaReached=quota_reached
-        )
+        return await ops.delete_crawls(org, delete_list, "crawl", user)
 
     @app.get(
         "/orgs/{oid}/crawls/tagCounts",
