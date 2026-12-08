@@ -1315,44 +1315,42 @@ export class CollectionDetail extends BtrixElement {
   }
 
   private readonly renderArchivedItems = () => {
-    const list = (archivedItems: typeof this.archivedItemsPoll.value) =>
-      guard([this.collection, archivedItems], () => {
-        if (!archivedItems) return;
+    const list = (archivedItems: typeof this.archivedItemsPoll.value) => {
+      if (!archivedItems) return;
 
-        const { items, page, total, pageSize } = archivedItems;
-        const hasItems = items.length;
-        return html`
-          <section>
-            ${hasItems
-              ? this.renderArchivedItemsList()
-              : this.renderEmptyState()}
-          </section>
-          ${when(
-            hasItems || page > 1,
-            () => html`
-              <footer class="mt-6 flex justify-center">
-                <btrix-pagination
-                  name="itemsPage"
-                  page=${page}
-                  totalCount=${total}
-                  size=${pageSize}
-                  @page-change=${async (e: PageChangeEvent) => {
-                    this.archivedItemsPagination = {
-                      ...this.archivedItemsPagination,
-                      page: e.detail.page,
-                    };
-                    await this.archivedItemsPoll.taskComplete;
+      const { items, page, total, pageSize } = archivedItems;
+      const hasItems = items.length;
 
-                    // Scroll to top of list
-                    // TODO once deep-linking is implemented, scroll to top of pushstate
-                    this.scrollIntoView({ behavior: "smooth" });
-                  }}
-                ></btrix-pagination>
-              </footer>
-            `,
-          )}
-        `;
-      });
+      return html`
+        <section>
+          ${hasItems ? this.renderArchivedItemsList() : this.renderEmptyState()}
+        </section>
+        ${when(
+          hasItems || page > 1,
+          () => html`
+            <footer class="mt-6 flex justify-center">
+              <btrix-pagination
+                name="itemsPage"
+                page=${page}
+                totalCount=${total}
+                size=${pageSize}
+                @page-change=${async (e: PageChangeEvent) => {
+                  this.archivedItemsPagination = {
+                    ...this.archivedItemsPagination,
+                    page: e.detail.page,
+                  };
+                  await this.archivedItemsPoll.taskComplete;
+
+                  // Scroll to top of list
+                  // TODO once deep-linking is implemented, scroll to top of pushstate
+                  this.scrollIntoView({ behavior: "smooth" });
+                }}
+              ></btrix-pagination>
+            </footer>
+          `,
+        )}
+      `;
+    };
 
     const error = () =>
       html` <btrix-alert id="formError" variant="danger">
@@ -1712,15 +1710,19 @@ export class CollectionDetail extends BtrixElement {
       void this.fetchCollection();
 
       const archivedItems = this.archivedItemsPoll.value;
+      let nextPage = this.archivedItemsPagination.page;
 
       if (archivedItems) {
         const { page, items } = archivedItems;
 
+        // Update page if last item
+        nextPage = items.length === 1 && page > 1 ? page - 1 : page;
+      }
+
+      if (nextPage !== this.archivedItemsPagination.page) {
         this.archivedItemsPagination = {
           ...this.archivedItemsPagination,
-
-          // Update page if last item
-          page: items.length === 1 && page > 1 ? page - 1 : page,
+          page: nextPage,
         };
       } else {
         void this.archivedItemsPoll.run();
