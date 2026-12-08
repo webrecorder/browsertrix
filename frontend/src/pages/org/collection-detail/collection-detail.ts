@@ -32,7 +32,10 @@ import type { MarkdownEditor } from "@/components/ui/markdown-editor";
 import { parsePage, type PageChangeEvent } from "@/components/ui/pagination";
 import orgUploadsContext from "@/context/org-uploads";
 import { OrgUploadsContextController } from "@/context/org-uploads/OrgUploadsContextController";
-import { type OrgUploadEventDetail } from "@/context/org-uploads/types";
+import {
+  type OrgUploadCancelRemoveEventDetail,
+  type OrgUploadEventDetail,
+} from "@/context/org-uploads/types";
 import { viewStateContext, type ViewStateContext } from "@/context/view-state";
 import { ClipboardController } from "@/controllers/clipboard";
 import PollTask from "@/controllers/poll";
@@ -143,7 +146,7 @@ export class CollectionDetail extends BtrixElement {
   readonly #orgUploads = new ContextConsumer(this, {
     context: orgUploadsContext,
     subscribe: true,
-    callback: (value) => {
+    callback: async (value) => {
       const { uploaded, canceled } =
         OrgUploadsContextController.uploadsByStatus(value);
 
@@ -156,7 +159,22 @@ export class CollectionDetail extends BtrixElement {
         .difference(canceledIds);
 
       if (finished.size) {
-        void this.archivedItemsPoll.run();
+        await this.archivedItemsPoll.run();
+        await this.archivedItemsPoll.taskComplete;
+
+        // Close upload notification
+        if (this.collectionTab === Tab.Items) {
+          this.dispatchEvent(
+            new CustomEvent<OrgUploadCancelRemoveEventDetail>(
+              "btrix-org-upload-remove",
+              {
+                detail: { uploadIds: Array.from(finished) },
+                bubbles: true,
+                composed: true,
+              },
+            ),
+          );
+        }
       }
     },
   });
