@@ -756,7 +756,6 @@ export class Org extends BtrixElement {
           params.collectionTab as CollectionTab | undefined,
         )}
         ?isCrawler=${this.appState.isCrawler}
-        @select-new-dialog=${this.onSelectNewDialog}
       ></btrix-collection-detail>`;
     }
 
