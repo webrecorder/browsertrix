@@ -1,4 +1,4 @@
-name: "*** Deploy to Dev Cluster ***"
+name: "*** Deploy to Dev 2 Cluster ***"
 
 on:
   workflow_dispatch:
