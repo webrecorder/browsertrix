@@ -7,10 +7,13 @@ from unittest.mock import AsyncMock
 import pytest
 
 from btrixcloud import storages
-from btrixcloud.models import MAX_UPLOAD_PART_SIZE, MIN_UPLOAD_PART_SIZE
-from btrixcloud.storages import StorageOps, get_upload_part_size
+from btrixcloud.models import (
+    MAX_UPLOAD_PART_SIZE,
+    MIN_UPLOAD_PART_SIZE,
+    S3_MAX_UPLOAD_PARTS,
+)
+from btrixcloud.storages import StorageOps, get_max_upload_size, get_upload_part_size
 
-S3_MAX_PARTS = 10000
 S3_MIN_PART_SIZE = 5 * 1024 * 1024
 S3_MAX_PART_SIZE = 5 * 1024 * 1024 * 1024
 
@@ -26,7 +29,8 @@ def test_part_size_starts_at_min_and_doubles():
 def test_part_size_is_capped():
     """part size never goes over MAX_UPLOAD_PART_SIZE"""
     assert (
-        get_upload_part_size(S3_MAX_PARTS, MIN_UPLOAD_PART_SIZE) == MAX_UPLOAD_PART_SIZE
+        get_upload_part_size(S3_MAX_UPLOAD_PARTS, MIN_UPLOAD_PART_SIZE)
+        == MAX_UPLOAD_PART_SIZE
     )
 
 
@@ -41,11 +45,18 @@ def test_capacity_within_s3_limits():
     """10,000 parts now hold far more than 102.4 GB, each part within S3 bounds"""
     sizes = [
         get_upload_part_size(n, MIN_UPLOAD_PART_SIZE)
-        for n in range(1, S3_MAX_PARTS + 1)
+        for n in range(1, S3_MAX_UPLOAD_PARTS + 1)
     ]
-    assert sum(sizes) == 750 * 10**9
+    assert sum(sizes) == get_max_upload_size(MIN_UPLOAD_PART_SIZE) == 750 * 10**9
     assert min(sizes) >= S3_MIN_PART_SIZE
     assert max(sizes) <= S3_MAX_PART_SIZE
+
+
+def test_max_upload_size_follows_max_part_size(monkeypatch):
+    """raising the maximum part size raises the upload limit"""
+    monkeypatch.setattr(storages, "MAX_UPLOAD_PART_SIZE", 600000000)
+    # 10+20+40+80+160+320 GB for parts 1-6,000, then 4,000 parts of 600 MB
+    assert get_max_upload_size(MIN_UPLOAD_PART_SIZE) == 3030 * 10**9
 
 
 @pytest.mark.asyncio

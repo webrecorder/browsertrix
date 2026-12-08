@@ -85,6 +85,17 @@ def replaced_upload_id(
     return actual_id
 
 
+def test_upload_stream_too_large(admin_auth_headers, default_org_id):
+    """an upload larger than the multipart limit is refused before any data is read"""
+    r = requests.put(
+        f"{API_PREFIX}/orgs/{default_org_id}/uploads/stream?filename=big.wacz",
+        headers={**admin_auth_headers, "Content-Length": str(800 * 10**9)},
+        timeout=30,
+    )
+    assert r.status_code == 413
+    assert r.json()["detail"] == "upload_too_large"
+
+
 @pytest.fixture(scope="module")
 def multi_wacz_upload_id(admin_auth_headers, default_org_id):
     """Upload a multi-WACZ file (zip containing child .wacz files).

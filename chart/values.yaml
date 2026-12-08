@@ -597,6 +597,13 @@ storages:
 # max value = 10079 (one week minus one minute)
 # storage_presign_duration_minutes: 10079
 
+# optional: maximum part size in bytes for multipart uploads to storage
+# parts start at 10 MB and double every 1,000 parts up to this size; S3 allows
+# at most 10,000 parts, so the default 100 MB gives a 750 GB upload limit
+# each part is held in memory while it is sent, so raise backend_memory along
+# with this value (S3 maximum is 5 GiB)
+# upload_max_part_size: 100000000
+
 # Email Options
 # =========================================
 email:

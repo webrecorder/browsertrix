@@ -30,6 +30,7 @@ from types_aiobotocore_s3.type_defs import CompletedPartTypeDef
 from .models import (
     MAX_UPLOAD_PART_SIZE,
     PRESIGN_DURATION_SECONDS,
+    S3_MAX_UPLOAD_PARTS,
     UPLOAD_PART_SIZE_STEP,
     AddedResponseName,
     BaseFile,
@@ -65,6 +66,13 @@ def get_upload_part_size(part_number: int, min_size: int) -> int:
     UPLOAD_PART_SIZE_STEP parts, capped at MAX_UPLOAD_PART_SIZE"""
     size = min_size * 2 ** ((part_number - 1) // UPLOAD_PART_SIZE_STEP)
     return min(size, max(min_size, MAX_UPLOAD_PART_SIZE))
+
+
+def get_max_upload_size(min_size: int) -> int:
+    """largest file do_upload_multipart can send before S3 runs out of parts"""
+    return sum(
+        get_upload_part_size(n, min_size) for n in range(1, S3_MAX_UPLOAD_PARTS + 1)
+    )
 
 
 # ============================================================================
