@@ -85,6 +85,7 @@ export class ShareCollection extends BtrixElement {
           size="medium"
           .getValue=${() => this.shareLink}
           content=${msg("Copy Shareable Link")}
+          hoist
           @click=${() => {
             void this.clipboardController.copy(this.shareLink);
 
@@ -101,7 +102,7 @@ export class ShareCollection extends BtrixElement {
             }
           }}
         ></btrix-copy-button>
-        <sl-tooltip content=${msg("View Embed Code")}>
+        <sl-tooltip content=${msg("View Embed Code")} hoist>
           <sl-icon-button
             class="text-base"
             name="code-slash"
@@ -117,6 +118,7 @@ export class ShareCollection extends BtrixElement {
                 <sl-tooltip
                   content=${msg("Download Collection: ") +
                   this.localize.bytes(this.collectionSize || 0)}
+                  hoist
                 >
                   <sl-icon-button
                     class="text-base"

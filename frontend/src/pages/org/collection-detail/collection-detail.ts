@@ -493,6 +493,7 @@ export class CollectionDetail extends BtrixElement {
                         <sl-tooltip
                           content=${msg("Go to Homepage")}
                           placement="left"
+                          hoist
                         >
                           <sl-button
                             size="small"
@@ -504,7 +505,7 @@ export class CollectionDetail extends BtrixElement {
                             <sl-icon slot="prefix" name="house"></sl-icon>
                           </sl-button>
                         </sl-tooltip>
-                        <sl-dropdown placement="bottom-end" distance="4">
+                        <sl-dropdown placement="bottom-end" distance="4" hoist>
                           <sl-button slot="trigger" size="small" caret>
                             ${msg("Set Homepage")}</sl-button
                           >
@@ -809,7 +810,7 @@ export class CollectionDetail extends BtrixElement {
             </sl-button>
           </btrix-popover>`
         : nothing}
-      <sl-dropdown distance="4" placement="bottom-end">
+      <sl-dropdown distance="4" placement="bottom-end" hoist>
         ${when(
           this.collection,
           () =>
@@ -1127,7 +1128,7 @@ export class CollectionDetail extends BtrixElement {
                   </btrix-popover>
                 `
               : this.isCrawler
-                ? html`<sl-tooltip content=${msg("Edit Description")}>
+                ? html`<sl-tooltip content=${msg("Edit Description")} hoist>
                     <sl-icon-button
                       class="text-base"
                       name="pencil"
