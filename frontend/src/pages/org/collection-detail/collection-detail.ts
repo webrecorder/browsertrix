@@ -144,16 +144,20 @@ export class CollectionDetail extends BtrixElement {
     context: orgUploadsContext,
     subscribe: true,
     callback: (value) => {
-      const { uploaded } = OrgUploadsContextController.uploadsByStatus(value);
+      const { uploaded, canceled } =
+        OrgUploadsContextController.uploadsByStatus(value);
 
       const uploadedIds = new Set(uploaded.map(({ uploadId }) => uploadId));
+      const canceledIds = new Set(canceled.map(({ uploadId }) => uploadId));
       const finished = this.#uploadIds.intersection(uploadedIds);
+
+      this.#uploadIds = this.#uploadIds
+        .difference(uploadedIds)
+        .difference(canceledIds);
 
       if (finished.size) {
         void this.archivedItemsPoll.run();
       }
-
-      this.#uploadIds = this.#uploadIds.difference(uploadedIds);
     },
   });
 
