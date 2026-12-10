@@ -648,40 +648,34 @@ export class CollectionDetail extends BtrixElement {
             [
               Tab.Items,
               () =>
-                html`<sl-button-group label=${msg("Archived Items Toolbar")}>
-                  <sl-tooltip
-                    content=${msg("Import Archived Item")}
-                    placement="bottom"
-                    hoist
-                  >
-                    <sl-icon-button
-                      name="upload"
-                      label=${msg("Upload")}
-                      ?disabled=${!this.collection ||
-                      isArchivingDisabled(this.org)}
-                      @click=${() => {
-                        this.openDialogName = "uploadItem";
+                this.archivedItemsPoll.value?.total
+                  ? html`<div class="flex gap-2">
+                      <sl-tooltip content=${msg("Import Item")} hoist>
+                        <sl-icon-button
+                          label=${msg("Upload")}
+                          name="upload"
+                          ?disabled=${!this.collection ||
+                          isArchivingDisabled(this.org)}
+                          @click=${() => {
+                            this.openDialogName = "uploadItem";
 
-                        track(AnalyticsTrackEvent.ClickCreateNew, {
-                          feature_name: FeatureName.upload,
-                        });
-                      }}
-                    ></sl-icon-button>
-                  </sl-tooltip>
-                  <sl-tooltip
-                    content=${msg("Configure Items")}
-                    placement="bottom"
-                    hoist
-                  >
-                    <sl-icon-button
-                      name="ui-checks"
-                      label=${msg("Configure Items")}
-                      @click=${() =>
-                        this.editing.setValue(EditingSearchParamValue.Items)}
-                      ?disabled=${!this.collection}
-                    ></sl-icon-button>
-                  </sl-tooltip>
-                </sl-button-group>`,
+                            track(AnalyticsTrackEvent.ClickCreateNew, {
+                              feature_name: FeatureName.upload,
+                            });
+                          }}
+                        ></sl-icon-button>
+                      </sl-tooltip>
+                      <sl-button
+                        size="small"
+                        ?disabled=${!this.collection}
+                        @click=${() =>
+                          this.editing.setValue(EditingSearchParamValue.Items)}
+                      >
+                        <sl-icon slot="prefix" name="ui-checks"></sl-icon>
+                        ${msg("Configure Items")}
+                      </sl-button>
+                    </div> `
+                  : nothing,
             ],
           ]),
         )}
