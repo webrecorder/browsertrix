@@ -15,6 +15,21 @@ A Browsertrix org, or organization, is your primary workspace for creating and p
 
 Each Browsertrix subscription is managed per-org in [Settings > **Billing & Usage**](org-settings.md#billing).
 
-Depending on your plan, your org may have quotas for storage and minutes of crawl time. These quotas can be increased by [upgrading your plan](org-settings.md#upgrade-downgrade-or-cancel-plan). Monthly quotas refresh every calendar month. Yearly quotas refresh at the beginning of every billing period.
+### Quotas
 
-Your subscription includes unlimited seats. However, if any member your organization would like their own, separate org, they will need to [sign up](signup.md) for a new Browsertrix subscription.
+Depending on your plan, your org may have usage quotas. Quotas are usage allowances that are set by your plan and refresh automatically based on the billing cycle. Starter, Standard, and Plus plans have the following quotas:
+
+| **Usage Type** | **Unit** |
+| --- | --- |
+| Crawl time | Execution minutes |
+| Storage | Disk space in gigabytes |
+| Crawl concurrency | Number of concurrent crawls |
+| Pages per crawl | Number of pages |
+
+Browsertrix quotas are designed to prevent overusing crawl resources while still being flexible enough for a range of archiving needs. For example, when the crawl time quota is exceeded during a crawl, the active crawl will stop gracefully to prevent data loss.
+
+Quotas can be increased by [upgrading your plan](org-settings.md#upgrade-downgrade-or-cancel-plan).
+
+### Additional Users
+
+Your subscription includes unlimited seats. However, if any member of your organization would like their own, separate org, they will need to [sign up](signup.md) for a new Browsertrix subscription.
