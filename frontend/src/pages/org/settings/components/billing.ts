@@ -30,7 +30,7 @@ import { tw } from "@/utils/tailwind";
 const linkClassList = tw`text-primary transition-colors hover:text-primary-600`;
 const manageLinkClasslist = clsx(
   linkClassList,
-  tw`flex cursor-pointer items-center gap-2 p-2 text-sm font-semibold leading-none`,
+  tw`flex cursor-pointer items-center gap-2 py-2 text-sm font-semibold leading-none`,
 );
 
 @customElement("btrix-org-settings-billing")
@@ -137,7 +137,7 @@ export class OrgSettingsBilling extends BtrixElement {
             html`
               <div class="mt-5 rounded-lg border px-4">
                 <div
-                  class="mb-3 flex items-center justify-between border-b py-2"
+                  class="mb-3 flex items-center justify-between border-b py-2 flex-wrap"
                 >
                   <div
                     class="flex items-center gap-2 text-base font-semibold leading-none"
