@@ -435,6 +435,9 @@ export class OrgSettingsBilling extends BtrixElement {
       case "starter":
         return msg("Starter");
 
+      case "starter-yearly":
+        return msg("Starter (Annual)");
+
       case "standard":
         return msg("Standard");
 
