@@ -32,7 +32,7 @@ The crawling panel lists the number of currently running and waiting crawls, as 
 
 `Subscription Feature`{ .badge-green .btrix-embed-hidden }
 
-For organizations with a set execution minute limit, the crawling panel displays a graph of how much execution time has been used and how much is currently remaining. Monthly execution time limits reset on the first of each month at 12:00 AM GMT. Yearly execution time limits reset at the start of the billing period.
+For organizations with a set crawl time quota, the crawling panel displays a graph of how many execution minutes have been used and how many are currently remaining. The quota is reset to the plan allowance at the start of each billing cycle.
 
 ??? Question "How is execution time calculated?"
     Execution time is the total runtime of a crawl scaled by the [_Browser Windows_](workflow-setup.md#browser-windows) value during a crawl. Like elapsed time, this is tracked while the crawl runs. Changing the amount of _Browser Windows_ while a crawl is running may change the amount of execution time used in a given time period.

@@ -70,7 +70,7 @@
 
     You’ll be charged automatically to the payment method you signed up with at the end of the trial. You can [update the payment method](org-settings.md#change-payment-method) or [cancel your subscription](org-settings.md#upgrade-downgrade-or-cancel-plan) at any time during the trial.
 
-    Usage during your trial period will count towards your plan quota. See [Plan, Billing, and Quotas](org.md#plan-billing-and-quotas) for details.
+    Usage during your trial period will count towards your plan allowance. See [Plan, Billing, and Quotas](org.md#plan-billing-and-quotas) for details.
 
 === "Self-Hosting"
 
