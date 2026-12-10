@@ -6,7 +6,7 @@ import { customElement, property } from "lit/decorators.js";
 import { choose } from "lit/directives/choose.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { when } from "lit/directives/when.js";
-import capitalize from "lodash/fp/capitalize";
+import startCase from "lodash/fp/startCase";
 
 import { BtrixElement } from "@/classes/BtrixElement";
 import {
@@ -32,6 +32,22 @@ const manageLinkClasslist = clsx(
   linkClassList,
   tw`flex cursor-pointer items-center gap-2 py-2 text-sm font-semibold leading-none`,
 );
+
+function getPlanName(planId: string) {
+  switch (planId) {
+    case "starter":
+      return msg("Starter");
+
+    case "standard":
+      return msg("Standard");
+
+    case "plus":
+      return msg("Plus");
+
+    default:
+      return startCase(planId);
+  }
+}
 
 @customElement("btrix-org-settings-billing")
 @localized()
@@ -431,22 +447,12 @@ export class OrgSettingsBilling extends BtrixElement {
   }
 
   private getPlanName(planId: string) {
-    switch (planId) {
-      case "starter":
-        return msg("Starter");
+    if (planId.endsWith("-yearly")) {
+      const name = getPlanName(planId.replace("-yearly", ""));
 
-      case "starter-yearly":
-        return msg("Starter (Annual)");
-
-      case "standard":
-        return msg("Standard");
-
-      case "plus":
-        return msg("Plus");
-
-      default:
-        return capitalize(planId);
+      return `${name} (${msg("Annual")})`;
     }
+    return getPlanName(planId);
   }
 
   private readonly renderSubscriptionDetails = (
