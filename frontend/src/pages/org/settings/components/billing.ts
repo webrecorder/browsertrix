@@ -24,7 +24,6 @@ import {
   OnboardingStep,
 } from "@/utils/onboarding/onboardingEvents";
 import { isTrialing } from "@/utils/orgs";
-import { pluralOf } from "@/utils/pluralize";
 import { tw } from "@/utils/tailwind";
 
 const linkClassList = tw`text-primary transition-colors hover:text-primary-600`;
@@ -263,7 +262,8 @@ export class OrgSettingsBilling extends BtrixElement {
                         class="size-4 flex-shrink-0"
                       ></sl-icon>
                       <div class="font-medium text-neutral-700">
-                        ${isTrialing(this.org)
+                        ${isTrialing(this.org) &&
+                        renewalDate === this.org?.subscription?.futureCancelDate
                           ? msg(str`Your paid plan starts on ${renewal_date}`)
                           : msg(str`Your plan renews on ${renewal_date}`)}
                       </div>
@@ -452,6 +452,7 @@ export class OrgSettingsBilling extends BtrixElement {
 
       return `${name} (${msg("Annual")})`;
     }
+
     return getPlanName(planId);
   }
 
