@@ -17,7 +17,7 @@ Each Browsertrix subscription is managed per-org in [Settings > **Billing & Usag
 
 ### Quotas
 
-Depending on your plan, your org may have usage quotas. Quotas are usage allowances that are set by your plan and refresh automatically based on the billing cycle. Starter, Standard, and Plus plans have the following quotas:
+Depending on your plan, your org may have quotas. Quotas are usage allowances that are set by your plan and refresh automatically based on the billing cycle. Starter, Standard, and Plus plans have the following quotas:
 
 | **Usage Type** | **Unit** |
 | --- | --- |
@@ -28,7 +28,7 @@ Depending on your plan, your org may have usage quotas. Quotas are usage allowan
 
 Browsertrix quotas are designed to prevent overusing crawl resources while still being flexible enough for a range of archiving needs. For example, when the crawl time quota is exceeded during a crawl, the active crawl will stop gracefully to prevent data loss.
 
-Quotas can be increased by [upgrading your plan](org-settings.md#upgrade-downgrade-or-cancel-plan).
+Unused quotas do not carry over to the next billing cycle. Quotas can be increased by [upgrading your plan](org-settings.md#upgrade-downgrade-or-cancel-plan).
 
 ### Additional Users
 
