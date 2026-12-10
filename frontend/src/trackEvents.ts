@@ -36,6 +36,10 @@ export enum AnalyticsTrackEvent {
   AddPageApproval = "Add page approval",
   AddPageComment = "Add page comment",
   /**
+   * Behaviors
+   */
+  SelectCustomBehavior = "Select custom behavior",
+  /**
    * Onboarding
    */
   CompleteOnboardingStep = "Completed onboarding step",
