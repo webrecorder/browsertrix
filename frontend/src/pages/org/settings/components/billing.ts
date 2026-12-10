@@ -6,7 +6,7 @@ import { customElement, property } from "lit/decorators.js";
 import { choose } from "lit/directives/choose.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { when } from "lit/directives/when.js";
-import capitalize from "lodash/fp/capitalize";
+import startCase from "lodash/fp/startCase";
 
 import { BtrixElement } from "@/classes/BtrixElement";
 import {
@@ -14,6 +14,8 @@ import {
   hasStorageQuota,
 } from "@/features/meters/has-quotas";
 import { columns } from "@/layouts/columns";
+import { pluralOfConcurrentCrawls } from "@/plurals/concurrent-crawls";
+import { pluralOfPages } from "@/plurals/pages";
 import { SubscriptionStatus, type BillingPortal } from "@/types/billing";
 import type { Metrics, OrgData, OrgQuotas } from "@/types/org";
 import { humanizeExecutionSeconds } from "@/utils/executionTimeFormatter";
@@ -21,14 +23,30 @@ import {
   completeOnboardingStep,
   OnboardingStep,
 } from "@/utils/onboarding/onboardingEvents";
-import { pluralOf } from "@/utils/pluralize";
+import { isTrialing } from "@/utils/orgs";
 import { tw } from "@/utils/tailwind";
 
 const linkClassList = tw`text-primary transition-colors hover:text-primary-600`;
 const manageLinkClasslist = clsx(
   linkClassList,
-  tw`flex cursor-pointer items-center gap-2 p-2 text-sm font-semibold leading-none`,
+  tw`flex cursor-pointer items-center gap-2 py-2 text-sm font-semibold leading-none`,
 );
+
+function getPlanName(planId: string) {
+  switch (planId) {
+    case "starter":
+      return msg("Starter");
+
+    case "standard":
+      return msg("Standard");
+
+    case "plus":
+      return msg("Plus");
+
+    default:
+      return startCase(planId);
+  }
+}
 
 @customElement("btrix-org-settings-billing")
 @localized()
@@ -109,8 +127,9 @@ export class OrgSettingsBilling extends BtrixElement {
   });
 
   render() {
+    const portal_url_label = this.portalUrlLabel;
     const manageSubscriptionMessage = msg(
-      str`Click “${this.portalUrlLabel}” to view plan details, payment methods, and billing information.`,
+      str`Click “${portal_url_label}” to view plan details, payment methods, and billing information.`,
     );
 
     const meterPendingExecutionTime = html`
@@ -123,6 +142,9 @@ export class OrgSettingsBilling extends BtrixElement {
       <sl-skeleton class="mb-12 h-4"></sl-skeleton>
     `;
 
+    const org_name = this.userOrg?.name;
+    const sales_email = this.salesEmail;
+
     return html`
       <section class="-mt-5">
         ${columns([
@@ -130,7 +152,7 @@ export class OrgSettingsBilling extends BtrixElement {
             html`
               <div class="mt-5 rounded-lg border px-4">
                 <div
-                  class="mb-3 flex items-center justify-between border-b py-2"
+                  class="mb-3 flex items-center justify-between border-b py-2 flex-wrap"
                 >
                   <div
                     class="flex items-center gap-2 text-base font-semibold leading-none"
@@ -159,7 +181,7 @@ export class OrgSettingsBilling extends BtrixElement {
                       return nothing;
                     }
 
-                    const futureCancelDate = this.localize.date(
+                    const future_cancel_date = this.localize.date(
                       org.subscription.futureCancelDate,
                       {
                         month: "long",
@@ -168,16 +190,24 @@ export class OrgSettingsBilling extends BtrixElement {
                       },
                     );
 
-                    const trialMessage = (detail?: string) => html`
-                      <span class="font-medium text-neutral-700">
-                        ${msg(str`Your trial ends ${futureCancelDate}`)}
-                      </span>
-                      ${when(detail, () => html`&mdash; ${detail}`)}
+                    const message = (text: string, detail?: string) => html`
+                      <div class="font-medium text-neutral-700 leading-4">
+                        ${text}
+                      </div>
+                      ${when(
+                        detail,
+                        () => html`<div class="text-xs mt-1">${detail}</div>`,
+                      )}
                     `;
+                    const trialMessage = (detail?: string) =>
+                      message(
+                        msg(str`Free trial ends ${future_cancel_date}`),
+                        detail,
+                      );
 
                     return html`
                       <div
-                        class="mb-3 flex items-center gap-2 border-b pb-3 text-neutral-500"
+                        class="mb-3 flex gap-2 border-b pb-3 text-neutral-500"
                       >
                         <sl-icon
                           name="info-circle"
@@ -192,7 +222,7 @@ export class OrgSettingsBilling extends BtrixElement {
                                 () =>
                                   trialMessage(
                                     msg(
-                                      "subscription will automatically continue",
+                                      "Your subscription will automatically continue",
                                     ),
                                   ),
                               ],
@@ -200,14 +230,17 @@ export class OrgSettingsBilling extends BtrixElement {
                                 SubscriptionStatus.TrialingCanceled,
                                 () =>
                                   trialMessage(
-                                    msg("subscribe to keep your account"),
+                                    msg("Subscribe to keep your account"),
                                   ),
                               ],
                             ],
                             () =>
-                              html`${msg(
-                                str`Your plan will be canceled on ${futureCancelDate}`,
-                              )}`,
+                              message(
+                                msg(
+                                  str`Your plan will be canceled on ${future_cancel_date}`,
+                                ),
+                                msg("Reactivate plan to keep your account"),
+                              ),
                           )}
                         </div>
                       </div>
@@ -215,8 +248,32 @@ export class OrgSettingsBilling extends BtrixElement {
                   },
                   () => html` <sl-skeleton></sl-skeleton> `,
                 )}
+                ${when(this.org?.subscription?.renewalDate, (renewalDate) => {
+                  const renewal_date = this.localize.date(renewalDate, {
+                    dateStyle: "medium",
+                  });
+
+                  return html`
+                    <div
+                      class="mb-3 flex items-center gap-2 border-b pb-3 text-neutral-500"
+                    >
+                      <sl-icon
+                        name="arrow-repeat"
+                        class="size-4 flex-shrink-0"
+                      ></sl-icon>
+                      <div class="font-medium text-neutral-700">
+                        ${isTrialing(this.org) &&
+                        renewalDate === this.org?.subscription?.futureCancelDate
+                          ? msg(str`Your paid plan starts on ${renewal_date}`)
+                          : msg(str`Your plan renews on ${renewal_date}`)}
+                      </div>
+                    </div>
+                  `;
+                })}
                 <h5 class="mb-2 mt-4 text-xs leading-none text-neutral-500">
-                  ${msg("Monthly quota")}
+                  ${this.org && this.org.quotas.planExecMinutes > 0
+                    ? msg("Plan quota")
+                    : msg("Monthly quota")}
                 </h5>
                 ${when(
                   this.org,
@@ -273,7 +330,7 @@ export class OrgSettingsBilling extends BtrixElement {
                               SubscriptionStatus.TrialingCanceled,
                               () => [
                                 msg(
-                                  str`To continue using Browsertrix at the end of your trial, click “${this.portalUrlLabel}”.`,
+                                  str`To continue using Browsertrix at the end of your trial, click “${portal_url_label}”.`,
                                 ),
                               ],
                             ],
@@ -287,9 +344,9 @@ export class OrgSettingsBilling extends BtrixElement {
                               html`To upgrade to Pro, contact us at
                                 <a
                                   class=${linkClassList}
-                                  href=${`mailto:${this.salesEmail}?subject=${msg(str`Upgrade Browsertrix plan (${this.userOrg?.name})`)}`}
+                                  href=${`mailto:${sales_email}?subject=${msg(str`Upgrade Browsertrix plan (${org_name})`)}`}
                                   rel="noopener noreferrer nofollow"
-                                  >${this.salesEmail}</a
+                                  >${sales_email}</a
                                 >.`,
                             )}
                           </p>`
@@ -297,7 +354,7 @@ export class OrgSettingsBilling extends BtrixElement {
                   : html`<p class="leading-normal">
                       ${this.salesEmail
                         ? msg(
-                            str`Contact us at ${this.salesEmail} to make changes to your plan.`,
+                            str`Contact us at ${sales_email} to make changes to your plan.`,
                           )
                         : msg(
                             str`Contact your Browsertrix host administrator to make changes to your plan.`,
@@ -336,13 +393,13 @@ export class OrgSettingsBilling extends BtrixElement {
             const currentMonth = String(now.getUTCMonth() + 1).padStart(2, "0");
             const currentPeriod = `${currentYear}-${currentMonth}`;
 
-            const minutesUsed = html`<span class="font-semibold text-black"
+            const minutes_used = html`<span class="font-semibold text-black"
               >${humanizeExecutionSeconds(
                 this.org.crawlExecSeconds[currentPeriod] || 0,
               )}</span
             >`;
             return html`<span class="text-neutral-500"
-              >${msg(html`${minutesUsed} this month`)}</span
+              >${msg(html`${minutes_used} this month`)}</span
             >`;
           },
         )}
@@ -390,19 +447,13 @@ export class OrgSettingsBilling extends BtrixElement {
   }
 
   private getPlanName(planId: string) {
-    switch (planId) {
-      case "starter":
-        return msg("Starter");
+    if (planId.endsWith("-yearly")) {
+      const name = getPlanName(planId.replace("-yearly", ""));
 
-      case "standard":
-        return msg("Standard");
-
-      case "plus":
-        return msg("Plus");
-
-      default:
-        return capitalize(planId);
+      return `${name} (${msg("Annual")})`;
     }
+
+    return getPlanName(planId);
   }
 
   private readonly renderSubscriptionDetails = (
@@ -460,7 +511,8 @@ export class OrgSettingsBilling extends BtrixElement {
   };
 
   private readonly renderMonthlyQuotas = (quotas: OrgQuotas) => {
-    const maxExecMinutesPerMonth = this.localize.number(
+    const usesPlanPool = quotas.planExecMinutes > 0;
+    const max_exec_minutes_per_month = this.localize.number(
       quotas.maxExecMinutesPerMonth,
       {
         style: "unit",
@@ -468,38 +520,43 @@ export class OrgSettingsBilling extends BtrixElement {
         unitDisplay: "long",
       },
     );
-    const maxPagesPerCrawl =
-      quotas.maxPagesPerCrawl &&
-      `${this.localize.number(quotas.maxPagesPerCrawl)} ${pluralOf("pages", quotas.maxPagesPerCrawl)}`;
+    const plan_exec_minutes = this.localize.number(quotas.planExecMinutes, {
+      style: "unit",
+      unit: "minute",
+      unitDisplay: "long",
+    });
+    const pages_per_crawl =
+      (quotas.maxPagesPerCrawl && pluralOfPages(quotas.maxPagesPerCrawl)) ||
+      msg("Unlimited pages");
     const maxConcurrentCrawls =
       quotas.maxConcurrentCrawls &&
-      msg(
-        str`${this.localize.number(quotas.maxConcurrentCrawls)} concurrent ${pluralOf("crawls", quotas.maxConcurrentCrawls)}`,
-      );
-    const storageBytesText = this.localize.bytes(quotas.storageQuota);
+      pluralOfConcurrentCrawls(quotas.maxConcurrentCrawls);
+    const storage_bytes_text = this.localize.bytes(quotas.storageQuota);
 
     return html`
       <ul class="leading-relaxed text-neutral-700">
         <li>
-          ${hasExecutionMinuteQuota(this.org)
-            ? msg(str`${maxExecMinutesPerMonth} of execution time`)
-            : msg("Unlimited execution time")}
+          ${usesPlanPool
+            ? msg(
+                str`${plan_exec_minutes} of execution time, reset on each renewal`,
+              )
+            : hasExecutionMinuteQuota(this.org)
+              ? msg(str`${max_exec_minutes_per_month} of execution time`)
+              : msg("Unlimited execution time")}
         </li>
         <li>
           ${quotas.storageQuota
-            ? msg(str`${storageBytesText} of disk space`)
+            ? msg(str`${storage_bytes_text} of disk space`)
             : msg("Unlimited disk space")}
         </li>
-        <li>
-          ${msg(str`${maxPagesPerCrawl || msg("Unlimited pages")} per crawl`)}
-        </li>
+        <li>${msg(str`${pages_per_crawl} per crawl`)}</li>
         <li>${maxConcurrentCrawls || msg("Unlimited concurrent crawls")}</li>
       </ul>
     `;
   };
 
   private readonly renderExtraQuotas = (quotas: OrgQuotas) => {
-    const extraExecMinutes = quotas.extraExecMinutes
+    const extra_exec_minutes = quotas.extraExecMinutes
       ? this.localize.number(quotas.extraExecMinutes, {
           style: "unit",
           unit: "minute",
@@ -507,7 +564,7 @@ export class OrgSettingsBilling extends BtrixElement {
         })
       : null;
 
-    const giftedExecMinutes = quotas.giftedExecMinutes
+    const gifted_exec_minutes = quotas.giftedExecMinutes
       ? this.localize.number(quotas.giftedExecMinutes, {
           style: "unit",
           unit: "minute",
@@ -517,13 +574,13 @@ export class OrgSettingsBilling extends BtrixElement {
 
     return html`
       <ul class="leading-relaxed text-neutral-700">
-        ${extraExecMinutes &&
+        ${extra_exec_minutes &&
         html`<li>
-          ${msg(str`${extraExecMinutes} of add-on execution time`)}
+          ${msg(str`${extra_exec_minutes} of add-on execution time`)}
         </li>`}
-        ${giftedExecMinutes &&
+        ${gifted_exec_minutes &&
         html`<li>
-          ${msg(str`${giftedExecMinutes} of gifted execution time`)}
+          ${msg(str`${gifted_exec_minutes} of gifted execution time`)}
         </li>`}
       </ul>
     `;
@@ -557,10 +614,11 @@ export class OrgSettingsBilling extends BtrixElement {
   }
 
   private renderContactSalesLink(salesEmail: string) {
+    const org_name = this.userOrg?.name;
     return html`
       <a
         class=${manageLinkClasslist}
-        href=${`mailto:${salesEmail}?subject=${msg(str`Pro plan change request (${this.userOrg?.name})`)}`}
+        href=${`mailto:${salesEmail}?subject=${msg(str`Pro plan change request (${org_name})`)}`}
         rel="noopener noreferrer nofollow"
       >
         <sl-icon name="envelope"></sl-icon>
