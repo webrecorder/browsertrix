@@ -395,8 +395,10 @@ class BaseCrawlOps:
             # Gracefully allow for any particular crawl to not exist, as it
             # might have been deleted in a concurrent/similarly timed request
             # pylint: disable=broad-exception-caught
-            except Exception:
-                continue
+            except HTTPException as exc:
+                if exc.status_code != 404:
+                    raise
+            	continue
             if user and (crawl.userid != user.id) and not org.is_owner(user):
                 logger.warning(
                     "insufficient_permissions_to_delete_crawl",
@@ -1083,8 +1085,10 @@ class BaseCrawlOps:
             # Gracefully allow for any particular crawl to not exist, as it
             # might have been deleted in a concurrent/similarly timed request
             # pylint: disable=broad-exception-caught
-            except Exception:
-                continue
+            except HTTPException as exc:
+                if exc.status_code != 404:
+                    raise
+            	continue
             if crawl.type == "crawl":
                 crawls.append(crawl_id)
             if crawl.type == "upload":
