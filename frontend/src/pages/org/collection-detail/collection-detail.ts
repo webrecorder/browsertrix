@@ -9,6 +9,7 @@ import { choose } from "lit/directives/choose.js";
 import { guard } from "lit/directives/guard.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { repeat } from "lit/directives/repeat.js";
+import { until } from "lit/directives/until.js";
 import { when } from "lit/directives/when.js";
 import queryString from "query-string";
 import type {
@@ -59,6 +60,7 @@ import { emptyMessage } from "@/layouts/emptyMessage";
 import { pageNav, type Breadcrumb } from "@/layouts/pageHeader";
 import { panelBody, panelHeader } from "@/layouts/panel";
 import { updatingOverlay } from "@/layouts/updatingOverlay";
+import { OrgTab } from "@/routes";
 import { getIndexErrorMessage } from "@/strings/collections/index-error";
 import { AnalyticsTrackEvent } from "@/trackEvents";
 import {
@@ -71,13 +73,19 @@ import {
   type Collection,
   type PublicCollection,
 } from "@/types/collection";
-import type { ArchivedItem, Crawl, Upload } from "@/types/crawler";
+import type {
+  ArchivedItem,
+  Crawl,
+  ListWorkflow,
+  Upload,
+} from "@/types/crawler";
 import type { CrawlState } from "@/types/crawlState";
 import type { DedupeIndexState } from "@/types/dedupe";
 import type { PageSnapshot } from "@/types/page";
 import { SortDirection } from "@/types/utils";
 import { EnableDedupeMethod, FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
+import { settingsForDuplicate } from "@/utils/crawl-workflows/settingsForDuplicate";
 import { isActive, isCrawlReplay, renderName } from "@/utils/crawler";
 import { indexAvailable, indexInUse, indexUpdating } from "@/utils/dedupe";
 import { isNotEqual } from "@/utils/is-not-equal";
@@ -85,6 +93,7 @@ import { isArchivingDisabled } from "@/utils/orgs";
 import { pluralOf } from "@/utils/pluralize";
 import { formatRwpTimestamp } from "@/utils/replay";
 import { tw } from "@/utils/tailwind";
+import type { SectionsEnum } from "@/utils/workflow";
 
 import "@/features/collections/collection-page-header";
 
@@ -180,6 +189,24 @@ export class CollectionDetail extends BtrixElement {
     },
   });
 
+  // TODO See if API can return workflow count in org metrics
+  private readonly workflowCountTask = new Task(this, {
+    task: async ([collectionId], { signal }) => {
+      if (!collectionId) return;
+
+      const query = queryString.stringify({
+        pageSize: 1,
+      });
+      const { total } = await this.api.fetch<APIPaginatedList<ListWorkflow>>(
+        `/orgs/${this.orgId}/crawlconfigs?${query}`,
+        { signal },
+      );
+
+      return total;
+    },
+    args: () => [this.collectionId] as const,
+  });
+
   private readonly archivedItemsPoll = new PollTask(this, {
     task: async ([collectionId, pagination], { signal }) => {
       if (!collectionId) return;
@@ -245,6 +272,18 @@ export class CollectionDetail extends BtrixElement {
       beta: true,
     },
   };
+
+  private get canSelectItems() {
+    return Promise.all([
+      this.workflowCountTask.taskComplete,
+      this.archivedItemsPoll.taskComplete,
+    ]).then(([workflowTotal, archivedItems]) =>
+      Boolean(
+        (workflowTotal && workflowTotal > 0) ||
+        (archivedItems?.total && archivedItems.total > 0),
+      ),
+    );
+  }
 
   private get shareLink() {
     return collectionShareLink(
@@ -608,8 +647,8 @@ export class CollectionDetail extends BtrixElement {
             ],
             [
               Tab.Items,
-              () => html`
-                <sl-button-group label=${msg("Archived Items Toolbar")}>
+              () =>
+                html`<sl-button-group label=${msg("Archived Items Toolbar")}>
                   <sl-tooltip
                     content=${msg("Import Archived Item")}
                     placement="bottom"
@@ -642,8 +681,7 @@ export class CollectionDetail extends BtrixElement {
                       ?disabled=${!this.collection}
                     ></sl-icon-button>
                   </sl-tooltip>
-                </sl-button-group>
-              `,
+                </sl-button-group>`,
             ],
           ]),
         )}
@@ -818,6 +856,7 @@ export class CollectionDetail extends BtrixElement {
           this.collection,
         )}
         @sl-hide=${() => this.editing.setValue(null)}
+        @sl-after-hide=${() => void this.workflowCountTask.run()}
         @btrix-collection-saved=${async () => {
           void this.archivedItemsPoll.run();
           await this.fetchCollection();
@@ -1427,16 +1466,33 @@ export class CollectionDetail extends BtrixElement {
         actions:
           !notFound && this.isCrawler
             ? html`
-                <sl-button
-                  size="small"
-                  variant="primary"
-                  ?disabled=${!this.collection}
-                  @click=${() =>
-                    this.editing.setValue(EditingSearchParamValue.Items)}
-                >
-                  <sl-icon name="ui-checks" slot="prefix"></sl-icon>
-                  ${msg("Select Archived Items")}
-                </sl-button>
+                ${until(
+                  this.canSelectItems.then((canSelect) =>
+                    canSelect
+                      ? html`<sl-button
+                          size="small"
+                          variant="primary"
+                          ?disabled=${!this.collection}
+                          @click=${() =>
+                            this.editing.setValue(
+                              EditingSearchParamValue.Items,
+                            )}
+                        >
+                          <sl-icon name="ui-checks" slot="prefix"></sl-icon>
+                          ${msg("Select Archived Items")}
+                        </sl-button>`
+                      : html`<sl-button
+                          size="small"
+                          variant="primary"
+                          ?disabled=${!this.collectionId}
+                          @click=${this.newWorkflow}
+                        >
+                          <sl-icon name="plus-lg" slot="prefix"></sl-icon>
+                          ${msg("Auto-Add with New Workflow")}
+                        </sl-button>`,
+                  ),
+                  html`<sl-skeleton class="w-[30ch] h-8"></sl-skeleton>`,
+                )}
                 ${when(
                   !isArchivingDisabled(this.org),
                   () =>
@@ -1600,6 +1656,35 @@ export class CollectionDetail extends BtrixElement {
       <sl-spinner></sl-spinner>
     </div>
   `;
+
+  private readonly newWorkflow = () => {
+    this.navigate.to(
+      `${this.navigate.orgBasePath}/${OrgTab.Workflows}/new#${"collections" satisfies SectionsEnum}`,
+      settingsForDuplicate({
+        workflow: {
+          autoAddCollections: [this.collectionId],
+        },
+      }),
+    );
+
+    const collection_name = html`<strong class="font-semibold"
+      >${this.collection?.name}</strong
+    >`;
+
+    this.notify.toast({
+      message: msg(
+        html`New workflow will auto-add items to ${collection_name}.`,
+      ),
+      variant: "success",
+      icon: "check2-circle",
+      id: "workflow-copied-status",
+      duration: 8000,
+    });
+
+    track(AnalyticsTrackEvent.ClickCreateNew, {
+      feature_name: FeatureName["workflow"],
+    });
+  };
 
   /**
    * Navigate RWP to collection home URL.
