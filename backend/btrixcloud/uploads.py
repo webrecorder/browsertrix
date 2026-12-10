@@ -304,7 +304,7 @@ class UploadOps(BaseCrawlOps):
         try:
             upload = await self.get_upload(crawl_id, org)
 
-            if upload.deleted:
+            if upload.deleting:
                 pp_logger.info("post_process_upload", state="upload_deleted_aborting")
                 return
 
@@ -334,7 +334,7 @@ class UploadOps(BaseCrawlOps):
 
                 async def _check_and_maybe_split(file: CrawlFile) -> None:
                     upload = await self.get_upload(crawl_id, org)
-                    if upload.deleted:
+                    if upload.deleting:
                         pp_logger.info(
                             "post_process_upload",
                             state="upload_deleted_aborting",
@@ -429,7 +429,7 @@ class UploadOps(BaseCrawlOps):
             "type": "upload",
             "state": "processing-upload",
             "started": {"$lt": dt_now() - STUCK_UPLOAD_GRACE_PERIOD},
-            "deleted": {"$ne": True},
+            "deleting": None,
         }
 
         failures = 0
@@ -622,7 +622,7 @@ class UploadOps(BaseCrawlOps):
             result = await self.crawls.find_one_and_update(
                 {
                     "_id": crawl_id,
-                    "deleted": {"$ne": True},
+                    "deleting": None,
                     "files.filename": original_file.filename,
                 },
                 [
@@ -739,16 +739,15 @@ class UploadOps(BaseCrawlOps):
         delete_list: DeleteCrawlList,
         org: Organization,
         user: User | None = None,
-    ):
+    ) -> DeletedResponseQuota:
         """Delete uploaded crawls"""
-        deleted_count, _, quota_reached = await self.delete_crawls(
+        _, _, failures, quota_reached = await self.delete_crawls(
             org, delete_list, "upload", user
         )
 
-        if deleted_count < 1:
-            raise HTTPException(status_code=404, detail="uploaded_crawl_not_found")
-
-        return {"deleted": True, "storageQuotaReached": quota_reached}
+        return DeletedResponseQuota(
+            deleted=True, storageQuotaReached=quota_reached, failures=failures
+        )
 
 
 # ============================================================================
