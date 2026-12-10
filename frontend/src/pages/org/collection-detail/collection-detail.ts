@@ -68,7 +68,7 @@ import type { CrawlState } from "@/types/crawlState";
 import type { DedupeIndexState } from "@/types/dedupe";
 import type { PageSnapshot } from "@/types/page";
 import { SortDirection } from "@/types/utils";
-import { track } from "@/utils/analytics";
+import { EnableDedupeMethod, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 import { isCrawlReplay, renderName } from "@/utils/crawler";
 import { indexAvailable, indexInUse, indexUpdating } from "@/utils/dedupe";
@@ -1692,7 +1692,9 @@ export class CollectionDetail extends BtrixElement {
   }
 
   private async createIndex() {
-    track(AnalyticsTrackEvent.CreateDedupeIndex);
+    track(AnalyticsTrackEvent.EnableDedupe, {
+      enable_dedupe_method: EnableDedupeMethod.CreateIndex,
+    });
 
     try {
       await this.api.fetch(

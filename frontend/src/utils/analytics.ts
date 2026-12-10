@@ -25,6 +25,12 @@ export const CustomBehaviorSourceName = {
   gitRepo: "Git Repo",
 } as const satisfies Record<CustomBehaviorType, string>;
 
+export enum EnableDedupeMethod {
+  CreateIndex = "Create index",
+  WorkflowSettings = "Workflow settings",
+  CollectionWorkflowListSettings = "Collection workflow list settings",
+}
+
 export type AnalyticsTrackProps = {
   org_slug?: string | null;
   logged_in?: boolean;
@@ -37,6 +43,7 @@ export type AnalyticsTrackProps = {
   item_type?: ArchivedItem["type"];
   with_qa_analysis?: boolean;
   custom_behavior_source?: ValueOf<typeof CustomBehaviorSourceName>;
+  enable_dedupe_method?: EnableDedupeMethod;
 };
 
 declare global {

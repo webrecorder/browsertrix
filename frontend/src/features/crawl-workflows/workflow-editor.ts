@@ -119,7 +119,7 @@ import {
   type StorageSeedFile,
   type WorkflowParams,
 } from "@/types/workflow";
-import { FeatureName, track } from "@/utils/analytics";
+import { EnableDedupeMethod, FeatureName, track } from "@/utils/analytics";
 import { isApiError, isApiErrorDetail } from "@/utils/api";
 import { unescapeCustomPrefix } from "@/utils/crawl-scope/unescapeCustomPrefix";
 import { urlPrefixToRegex } from "@/utils/crawl-scope/urlPrefixToRegex";
@@ -3601,7 +3601,9 @@ https://archiveweb.page/images/${"logo.svg"}`}
         (!this.configId ||
           this.initialWorkflow?.dedupeCollId !== config.dedupeCollId)
       ) {
-        track(AnalyticsTrackEvent.EnableWorkflowDedupe);
+        track(AnalyticsTrackEvent.EnableDedupe, {
+          enable_dedupe_method: EnableDedupeMethod.WorkflowSettings,
+        });
       }
     } catch (e) {
       if (isApiError(e)) {

@@ -56,8 +56,7 @@ export enum AnalyticsTrackEvent {
   /**
    * Deduplication
    */
-  CreateDedupeIndex = "Create dedupe index",
+  EnableDedupe = "Enable dedupe",
   PurgeDedupeIndex = "Purge dedupe index",
   DeleteDedupeIndex = "Delete dedupe index",
-  EnableWorkflowDedupe = "Enable workflow dedupe",
 }
