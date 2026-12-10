@@ -23,9 +23,9 @@ jobs:
           remove-browsers: true
           verbose: true
 
-      - uses: balchua/microk8s-actions@v0.3.1
+      - uses: balchua/microk8s-actions@v0.4.3
         with:
-          channel: "1.25/stable"
+          channel: "latest/stable"
           addons: '["dns", "helm3", "hostpath-storage", "registry", "host-access"]'
       - name: Checkout
         uses: actions/checkout@v7
