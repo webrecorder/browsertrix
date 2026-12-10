@@ -6,7 +6,7 @@ import { customElement, property } from "lit/decorators.js";
 import { choose } from "lit/directives/choose.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { when } from "lit/directives/when.js";
-import capitalize from "lodash/fp/capitalize";
+import startCase from "lodash/fp/startCase";
 
 import { BtrixElement } from "@/classes/BtrixElement";
 import {
@@ -23,13 +23,30 @@ import {
   completeOnboardingStep,
   OnboardingStep,
 } from "@/utils/onboarding/onboardingEvents";
+import { isTrialing } from "@/utils/orgs";
 import { tw } from "@/utils/tailwind";
 
 const linkClassList = tw`text-primary transition-colors hover:text-primary-600`;
 const manageLinkClasslist = clsx(
   linkClassList,
-  tw`flex cursor-pointer items-center gap-2 p-2 text-sm font-semibold leading-none`,
+  tw`flex cursor-pointer items-center gap-2 py-2 text-sm font-semibold leading-none`,
 );
+
+function getPlanName(planId: string) {
+  switch (planId) {
+    case "starter":
+      return msg("Starter");
+
+    case "standard":
+      return msg("Standard");
+
+    case "plus":
+      return msg("Plus");
+
+    default:
+      return startCase(planId);
+  }
+}
 
 @customElement("btrix-org-settings-billing")
 @localized()
@@ -135,7 +152,7 @@ export class OrgSettingsBilling extends BtrixElement {
             html`
               <div class="mt-5 rounded-lg border px-4">
                 <div
-                  class="mb-3 flex items-center justify-between border-b py-2"
+                  class="mb-3 flex items-center justify-between border-b py-2 flex-wrap"
                 >
                   <div
                     class="flex items-center gap-2 text-base font-semibold leading-none"
@@ -173,16 +190,24 @@ export class OrgSettingsBilling extends BtrixElement {
                       },
                     );
 
-                    const trialMessage = (detail?: string) => html`
-                      <span class="font-medium text-neutral-700">
-                        ${msg(str`Your trial ends ${future_cancel_date}`)}
-                      </span>
-                      ${when(detail, () => html`&mdash; ${detail}`)}
+                    const message = (text: string, detail?: string) => html`
+                      <div class="font-medium text-neutral-700 leading-4">
+                        ${text}
+                      </div>
+                      ${when(
+                        detail,
+                        () => html`<div class="text-xs mt-1">${detail}</div>`,
+                      )}
                     `;
+                    const trialMessage = (detail?: string) =>
+                      message(
+                        msg(str`Free trial ends ${future_cancel_date}`),
+                        detail,
+                      );
 
                     return html`
                       <div
-                        class="mb-3 flex items-center gap-2 border-b pb-3 text-neutral-500"
+                        class="mb-3 flex gap-2 border-b pb-3 text-neutral-500"
                       >
                         <sl-icon
                           name="info-circle"
@@ -197,7 +222,7 @@ export class OrgSettingsBilling extends BtrixElement {
                                 () =>
                                   trialMessage(
                                     msg(
-                                      "subscription will automatically continue",
+                                      "Your subscription will automatically continue",
                                     ),
                                   ),
                               ],
@@ -205,14 +230,17 @@ export class OrgSettingsBilling extends BtrixElement {
                                 SubscriptionStatus.TrialingCanceled,
                                 () =>
                                   trialMessage(
-                                    msg("subscribe to keep your account"),
+                                    msg("Subscribe to keep your account"),
                                   ),
                               ],
                             ],
                             () =>
-                              html`${msg(
-                                str`Your plan will be canceled on ${future_cancel_date}`,
-                              )}`,
+                              message(
+                                msg(
+                                  str`Your plan will be canceled on ${future_cancel_date}`,
+                                ),
+                                msg("Reactivate plan to keep your account"),
+                              ),
                           )}
                         </div>
                       </div>
@@ -220,15 +248,10 @@ export class OrgSettingsBilling extends BtrixElement {
                   },
                   () => html` <sl-skeleton></sl-skeleton> `,
                 )}
-                ${when(this.org?.subscription?.renewalDate, () => {
-                  const renewal_date = this.localize.date(
-                    this.org!.subscription!.renewalDate!,
-                    {
-                      month: "long",
-                      day: "numeric",
-                      year: "numeric",
-                    },
-                  );
+                ${when(this.org?.subscription?.renewalDate, (renewalDate) => {
+                  const renewal_date = this.localize.date(renewalDate, {
+                    dateStyle: "medium",
+                  });
 
                   return html`
                     <div
@@ -239,7 +262,10 @@ export class OrgSettingsBilling extends BtrixElement {
                         class="size-4 flex-shrink-0"
                       ></sl-icon>
                       <div class="font-medium text-neutral-700">
-                        ${msg(str`Your plan renews on ${renewal_date}`)}
+                        ${isTrialing(this.org) &&
+                        renewalDate === this.org?.subscription?.futureCancelDate
+                          ? msg(str`Your paid plan starts on ${renewal_date}`)
+                          : msg(str`Your plan renews on ${renewal_date}`)}
                       </div>
                     </div>
                   `;
@@ -421,19 +447,13 @@ export class OrgSettingsBilling extends BtrixElement {
   }
 
   private getPlanName(planId: string) {
-    switch (planId) {
-      case "starter":
-        return msg("Starter");
+    if (planId.endsWith("-yearly")) {
+      const name = getPlanName(planId.replace("-yearly", ""));
 
-      case "standard":
-        return msg("Standard");
-
-      case "plus":
-        return msg("Plus");
-
-      default:
-        return capitalize(planId);
+      return `${name} (${msg("Annual")})`;
     }
+
+    return getPlanName(planId);
   }
 
   private readonly renderSubscriptionDetails = (
