@@ -18,6 +18,7 @@ export enum AnalyticsTrackEvent {
    */
   CopyShareCollectionLink = "Copy share collection link",
   DownloadPublicCollection = "Download public collection",
+  MakeCollectionPublic = "Make collection public",
   /**
    * Workflows
    */
@@ -52,4 +53,10 @@ export enum AnalyticsTrackEvent {
   OpenedCrawlingSocialMediaGuide = "Opened crawling social media guide",
   OpenedCrawlingWebsiteGuide = "Opened crawling website guide",
   ClickSearchGuides = "Clicked search guides",
+  /**
+   * Deduplication
+   */
+  EnableDedupe = "Enable dedupe",
+  PurgeDedupeIndex = "Purge dedupe index",
+  DeleteDedupeIndex = "Delete dedupe index",
 }

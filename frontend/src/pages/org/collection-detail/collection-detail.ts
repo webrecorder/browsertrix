@@ -52,6 +52,7 @@ import { pageNav, type Breadcrumb } from "@/layouts/pageHeader";
 import { panelBody, panelHeader } from "@/layouts/panel";
 import { updatingOverlay } from "@/layouts/updatingOverlay";
 import { getIndexErrorMessage } from "@/strings/collections/index-error";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import {
   type APIPaginatedList,
   type APIPaginationQuery,
@@ -67,6 +68,7 @@ import type { CrawlState } from "@/types/crawlState";
 import type { DedupeIndexState } from "@/types/dedupe";
 import type { PageSnapshot } from "@/types/page";
 import { SortDirection } from "@/types/utils";
+import { EnableDedupeMethod, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
 import { isCrawlReplay, renderName } from "@/utils/crawler";
 import { indexAvailable, indexInUse, indexUpdating } from "@/utils/dedupe";
@@ -1690,6 +1692,10 @@ export class CollectionDetail extends BtrixElement {
   }
 
   private async createIndex() {
+    track(AnalyticsTrackEvent.EnableDedupe, {
+      enable_dedupe_method: EnableDedupeMethod.CreateIndex,
+    });
+
     try {
       await this.api.fetch(
         `/orgs/${this.orgId}/collections/${this.collectionId}/dedupeIndex/create`,

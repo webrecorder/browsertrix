@@ -10,7 +10,9 @@ import union from "lodash/fp/union";
 import without from "lodash/fp/without";
 
 import { BtrixElement } from "@/classes/BtrixElement";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import type { Workflow } from "@/types/crawler";
+import { EnableDedupeMethod, track } from "@/utils/analytics";
 import { stopProp } from "@/utils/events";
 import { isNotEqual } from "@/utils/is-not-equal";
 import { tw } from "@/utils/tailwind";
@@ -68,6 +70,13 @@ export class CollectionWorkflowListSettings extends BtrixElement {
         this.showSaveStatus = true;
 
         this.dispatchEvent(new CustomEvent("btrix-workflow-after-save"));
+
+        if (this.saving === "dedupe" && dedupe) {
+          track(AnalyticsTrackEvent.EnableDedupe, {
+            enable_dedupe_method:
+              EnableDedupeMethod.CollectionWorkflowListSettings,
+          });
+        }
       } catch (err) {
         console.debug(err);
 
