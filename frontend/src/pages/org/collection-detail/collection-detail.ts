@@ -1,6 +1,7 @@
-import { consume, provide } from "@lit/context";
+import { consume, ContextConsumer, provide } from "@lit/context";
 import { localized, msg, str } from "@lit/localize";
 import { Task, TaskStatus } from "@lit/task";
+import { deepArrayEquals } from "@lit/task/deep-equals.js";
 import clsx from "clsx";
 import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
@@ -8,6 +9,7 @@ import { choose } from "lit/directives/choose.js";
 import { guard } from "lit/directives/guard.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { repeat } from "lit/directives/repeat.js";
+import { until } from "lit/directives/until.js";
 import { when } from "lit/directives/when.js";
 import queryString from "query-string";
 import type {
@@ -29,8 +31,15 @@ import { getThumbnailBlob } from "./utils/getThumbnailBlob";
 import { BtrixElement } from "@/classes/BtrixElement";
 import type { MarkdownEditor } from "@/components/ui/markdown-editor";
 import { parsePage, type PageChangeEvent } from "@/components/ui/pagination";
+import orgUploadsContext from "@/context/org-uploads";
+import { OrgUploadsContextController } from "@/context/org-uploads/OrgUploadsContextController";
+import {
+  type OrgUploadCancelRemoveEventDetail,
+  type OrgUploadEventDetail,
+} from "@/context/org-uploads/types";
 import { viewStateContext, type ViewStateContext } from "@/context/view-state";
 import { ClipboardController } from "@/controllers/clipboard";
+import PollTask from "@/controllers/poll";
 import { SearchParamsValue } from "@/controllers/searchParamsValue";
 import type { BtrixRequestOrgUpdate } from "@/events/btrix-request-org-update";
 import type { CollectionPageHeader } from "@/features/collections/collection-page-header";
@@ -51,6 +60,7 @@ import { emptyMessage } from "@/layouts/emptyMessage";
 import { pageNav, type Breadcrumb } from "@/layouts/pageHeader";
 import { panelBody, panelHeader } from "@/layouts/panel";
 import { updatingOverlay } from "@/layouts/updatingOverlay";
+import { OrgTab } from "@/routes";
 import { getIndexErrorMessage } from "@/strings/collections/index-error";
 import { AnalyticsTrackEvent } from "@/trackEvents";
 import {
@@ -63,23 +73,30 @@ import {
   type Collection,
   type PublicCollection,
 } from "@/types/collection";
-import type { ArchivedItem, Crawl, Upload } from "@/types/crawler";
+import type {
+  ArchivedItem,
+  Crawl,
+  ListWorkflow,
+  Upload,
+} from "@/types/crawler";
 import type { CrawlState } from "@/types/crawlState";
 import type { DedupeIndexState } from "@/types/dedupe";
 import type { PageSnapshot } from "@/types/page";
 import { SortDirection } from "@/types/utils";
-import { EnableDedupeMethod, track } from "@/utils/analytics";
+import { EnableDedupeMethod, FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
-import { isCrawlReplay, renderName } from "@/utils/crawler";
+import { settingsForDuplicate } from "@/utils/crawl-workflows/settingsForDuplicate";
+import { isActive, isCrawlReplay, renderName } from "@/utils/crawler";
 import { indexAvailable, indexInUse, indexUpdating } from "@/utils/dedupe";
 import { isNotEqual } from "@/utils/is-not-equal";
+import { isArchivingDisabled } from "@/utils/orgs";
 import { pluralOf } from "@/utils/pluralize";
 import { formatRwpTimestamp } from "@/utils/replay";
 import { tw } from "@/utils/tailwind";
+import type { SectionsEnum } from "@/utils/workflow";
 
 import "@/features/collections/collection-page-header";
 
-const ABORT_REASON_THROTTLE = "throttled";
 const INITIAL_ITEMS_PAGE_SIZE = 20;
 const POLL_INTERVAL_SECONDS = 10;
 const POLL_INTERVAL_ACTIVE_SECONDS = 1;
@@ -95,9 +112,6 @@ export class CollectionDetail extends BtrixElement {
 
   @state({ hasChanged: isNotEqual })
   private collection?: Collection;
-
-  @state()
-  private archivedItems?: APIPaginatedList<ArchivedItem>;
 
   @state()
   private openDialogName?: Dialog;
@@ -117,6 +131,15 @@ export class CollectionDetail extends BtrixElement {
   @state()
   private replayCurrentView?: { url: string; ts?: string };
 
+  @state()
+  private archivedItemsPagination: APIPaginationQuery = {
+    page: parsePage(new URLSearchParams(location.search).get("itemsPage")),
+    pageSize: INITIAL_ITEMS_PAGE_SIZE,
+  };
+
+  @state({ hasChanged: isNotEqual })
+  private uploadIds = new Set<string>();
+
   @consume({ context: viewStateContext })
   viewState?: ViewStateContext;
 
@@ -130,8 +153,81 @@ export class CollectionDetail extends BtrixElement {
   @query("btrix-markdown-editor")
   private readonly descriptionEditor?: MarkdownEditor | null;
 
-  // Use to cancel requests
-  private getArchivedItemsController: AbortController | null = null;
+  readonly #orgUploads = new ContextConsumer(this, {
+    context: orgUploadsContext,
+    subscribe: true,
+    callback: async (value) => {
+      const { uploaded, canceled } =
+        OrgUploadsContextController.uploadsByStatus(value);
+
+      const uploadedIds = new Set(uploaded.map(({ uploadId }) => uploadId));
+      const canceledIds = new Set(canceled.map(({ uploadId }) => uploadId));
+      const finished = this.uploadIds.intersection(uploadedIds);
+
+      this.uploadIds = this.uploadIds
+        .difference(uploadedIds)
+        .difference(canceledIds);
+
+      if (finished.size) {
+        await this.archivedItemsPoll.run();
+        await this.archivedItemsPoll.taskComplete;
+
+        // Close upload notification
+        if (this.collectionTab === Tab.Items) {
+          this.dispatchEvent(
+            new CustomEvent<OrgUploadCancelRemoveEventDetail>(
+              "btrix-org-upload-remove",
+              {
+                detail: { uploadIds: Array.from(finished) },
+                bubbles: true,
+                composed: true,
+              },
+            ),
+          );
+        }
+      }
+    },
+  });
+
+  // TODO See if API can return workflow count in org metrics
+  private readonly workflowCountTask = new Task(this, {
+    task: async ([collectionId], { signal }) => {
+      if (!collectionId) return;
+
+      const query = queryString.stringify({
+        pageSize: 1,
+      });
+      const { total } = await this.api.fetch<APIPaginatedList<ListWorkflow>>(
+        `/orgs/${this.orgId}/crawlconfigs?${query}`,
+        { signal },
+      );
+
+      return total;
+    },
+    args: () => [this.collectionId] as const,
+  });
+
+  private readonly archivedItemsPoll = new PollTask(this, {
+    task: async ([collectionId, pagination], { signal }) => {
+      if (!collectionId) return;
+
+      const data = await this.getArchivedItems(pagination, signal);
+
+      // Poll only when an upload is in progress
+      if (data.items.some(isActive)) {
+        if (this.archivedItemsPoll.paused) {
+          this.archivedItemsPoll.resume();
+        }
+      } else {
+        this.archivedItemsPoll.pause();
+      }
+
+      return data;
+    },
+    args: () => [this.collectionId, this.archivedItemsPagination] as const,
+    argsEqual: deepArrayEquals,
+    timeoutSeconds: POLL_INTERVAL_SECONDS,
+  });
 
   private timerId?: number;
 
@@ -176,6 +272,18 @@ export class CollectionDetail extends BtrixElement {
       beta: true,
     },
   };
+
+  private get canSelectItems() {
+    return Promise.all([
+      this.workflowCountTask.taskComplete,
+      this.archivedItemsPoll.taskComplete,
+    ]).then(([workflowTotal, archivedItems]) =>
+      Boolean(
+        (workflowTotal && workflowTotal > 0) ||
+        (archivedItems?.total && archivedItems.total > 0),
+      ),
+    );
+  }
 
   private get shareLink() {
     return collectionShareLink(
@@ -387,9 +495,6 @@ export class CollectionDetail extends BtrixElement {
     if (changedProperties.has("collectionId")) {
       this.replayEmbed = undefined;
       void this.fetchCollection();
-      void this.fetchArchivedItems({
-        page: parsePage(new URLSearchParams(location.search).get("page")),
-      });
     }
     if (changedProperties.has("collectionTab")) {
       if (this.collectionTab === null) {
@@ -542,17 +647,35 @@ export class CollectionDetail extends BtrixElement {
             ],
             [
               Tab.Items,
-              () => html`
-                <sl-button
-                  size="small"
-                  @click=${() =>
-                    this.editing.setValue(EditingSearchParamValue.Items)}
-                  ?disabled=${!this.collection}
-                >
-                  <sl-icon name="ui-checks" slot="prefix"></sl-icon>
-                  ${msg("Configure Items")}
-                </sl-button>
-              `,
+              () =>
+                this.archivedItemsPoll.value?.total
+                  ? html`<div class="flex gap-2">
+                      <sl-tooltip content=${msg("Import Item")} hoist>
+                        <sl-icon-button
+                          label=${msg("Upload")}
+                          name="upload"
+                          ?disabled=${!this.collection ||
+                          isArchivingDisabled(this.org)}
+                          @click=${() => {
+                            this.openDialogName = "uploadItem";
+
+                            track(AnalyticsTrackEvent.ClickCreateNew, {
+                              feature_name: FeatureName.upload,
+                            });
+                          }}
+                        ></sl-icon-button>
+                      </sl-tooltip>
+                      <sl-button
+                        size="small"
+                        ?disabled=${!this.collection}
+                        @click=${() =>
+                          this.editing.setValue(EditingSearchParamValue.Items)}
+                      >
+                        <sl-icon slot="prefix" name="ui-checks"></sl-icon>
+                        ${msg("Configure Items")}
+                      </sl-button>
+                    </div> `
+                  : nothing,
             ],
           ]),
         )}
@@ -560,22 +683,18 @@ export class CollectionDetail extends BtrixElement {
 
       <section
         class=${clsx(
+          tw`relative`,
           this.collectionTab === Tab.Replay
             ? tw`overflow-hidden rounded-lg`
             : // Always render replay to keep reference for thumbnails and reload
               tw`offscreen`,
         )}
       >
-        ${when(this.collection, this.guardedRenderReplay, () =>
-          rwpSkeleton(false),
-        )}
+        ${this.guardedRenderReplay()}
       </section>
 
       ${choose(this.collectionTab, [
-        [
-          Tab.Items,
-          () => guard([this.archivedItems], this.renderArchivedItems),
-        ],
+        [Tab.Items, this.renderArchivedItems],
         [Tab.About, () => this.renderAbout()],
         [
           Tab.Deduplication,
@@ -731,8 +850,9 @@ export class CollectionDetail extends BtrixElement {
           this.collection,
         )}
         @sl-hide=${() => this.editing.setValue(null)}
+        @sl-after-hide=${() => void this.workflowCountTask.run()}
         @btrix-collection-saved=${async () => {
-          void this.fetchArchivedItems();
+          void this.archivedItemsPoll.run();
           await this.fetchCollection();
           await this.updateComplete;
 
@@ -754,6 +874,28 @@ export class CollectionDetail extends BtrixElement {
         }}
       ></btrix-collection-edit-dialog>
 
+      ${when(
+        this.collection,
+        (collection) => html`
+          <btrix-file-uploader
+            .collection=${collection}
+            ?open=${this.openDialogName === "uploadItem"}
+            @btrix-org-upload=${(e: CustomEvent<OrgUploadEventDetail>) => {
+              const { uploadId } = e.detail;
+
+              if (uploadId) {
+                this.uploadIds.add(uploadId);
+              } else {
+                console.debug("no uploadId");
+              }
+            }}
+            @sl-after-hide=${(e: CustomEvent) => {
+              e.stopPropagation();
+              this.openDialogName = undefined;
+            }}
+          ></btrix-file-uploader>
+        `,
+      )}
       ${createIndexDialog({
         open: this.openDialogName === "createIndex",
         collection: this.collection,
@@ -1227,65 +1369,83 @@ export class CollectionDetail extends BtrixElement {
     `;
   }
 
-  private readonly renderArchivedItems = () =>
-    html`<section>
-      ${when(
-        this.archivedItems,
-        () => {
-          const { items, page, total, pageSize } = this.archivedItems!;
-          const hasItems = items.length;
-          return html`
-            <section>
-              ${hasItems
-                ? this.renderArchivedItemsList()
-                : this.renderEmptyState()}
-            </section>
-            ${when(
-              hasItems || page > 1,
-              () => html`
-                <footer class="mt-6 flex justify-center">
-                  <btrix-pagination
-                    page=${page}
-                    totalCount=${total}
-                    size=${pageSize}
-                    @page-change=${async (e: PageChangeEvent) => {
-                      await this.fetchArchivedItems({
-                        page: e.detail.page,
-                      });
+  private readonly renderArchivedItems = () => {
+    const list = (archivedItems: typeof this.archivedItemsPoll.value) => {
+      if (!archivedItems) return;
 
-                      // Scroll to top of list
-                      // TODO once deep-linking is implemented, scroll to top of pushstate
-                      this.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  ></btrix-pagination>
-                </footer>
-              `,
-            )}
-          `;
-        },
-        this.renderSpinner,
-      )}
-    </section>`;
+      const { items, page, total, pageSize } = archivedItems;
+      const hasItems = items.length;
+
+      return html`
+        <section class="relative">
+          ${hasItems
+            ? this.renderArchivedItemsList()
+            : html`${this.renderEmptyState()}${this.renderImportingOverlay()}`}
+        </section>
+        ${when(
+          hasItems || page > 1,
+          () => html`
+            <footer class="mt-6 flex justify-center">
+              <btrix-pagination
+                name="itemsPage"
+                page=${page}
+                totalCount=${total}
+                size=${pageSize}
+                @page-change=${async (e: PageChangeEvent) => {
+                  this.archivedItemsPagination = {
+                    ...this.archivedItemsPagination,
+                    page: e.detail.page,
+                  };
+                  await this.archivedItemsPoll.taskComplete;
+
+                  // Scroll to top of list
+                  // TODO once deep-linking is implemented, scroll to top of pushstate
+                  this.scrollIntoView({ behavior: "smooth" });
+                }}
+              ></btrix-pagination>
+            </footer>
+          `,
+        )}
+      `;
+    };
+
+    const error = () =>
+      html` <btrix-alert id="formError" variant="danger">
+        ${msg(
+          "Something unexpected went wrong while retrieving archived items.",
+        )}
+      </btrix-alert>`;
+
+    return html`<section>
+      ${this.archivedItemsPoll.render({
+        complete: list,
+        pending: () =>
+          this.archivedItemsPoll.value
+            ? list(this.archivedItemsPoll.value)
+            : this.renderSpinner(),
+        error,
+      })}
+    </section> `;
+  };
 
   private renderArchivedItemsList() {
-    if (!this.archivedItems) return;
+    const archivedItems = this.archivedItemsPoll.value;
+
+    if (!archivedItems) return;
 
     return html`
       <btrix-archived-item-list>
         <btrix-table-header-cell slot="actionCell" class="p-0">
           <span class="sr-only">${msg("Row actions")}</span>
         </btrix-table-header-cell>
-        ${repeat(
-          this.archivedItems.items,
-          ({ id }) => id,
-          this.renderArchivedItem,
-        )}
+        ${repeat(archivedItems.items, ({ id }) => id, this.renderArchivedItem)}
       </btrix-archived-item-list>
     `;
   }
 
   private renderEmptyState() {
-    const notFound = this.archivedItems?.page && this.archivedItems.page > 1;
+    const archivedItems = this.archivedItemsPoll.value;
+    const notFound = archivedItems?.page && archivedItems.page > 1;
 
     return panelBody({
       content: emptyMessage({
@@ -1300,18 +1460,63 @@ export class CollectionDetail extends BtrixElement {
         actions:
           !notFound && this.isCrawler
             ? html`
-                <sl-button
-                  size="small"
-                  variant="primary"
-                  @click=${() =>
-                    this.editing.setValue(EditingSearchParamValue.Items)}
-                >
-                  <sl-icon name="ui-checks" slot="prefix"></sl-icon>
-                  ${msg("Add Archived Items")}
-                </sl-button>
+                ${until(
+                  this.canSelectItems.then((canSelect) =>
+                    canSelect
+                      ? html`<sl-button
+                          size="small"
+                          variant="primary"
+                          ?disabled=${!this.collection}
+                          @click=${() =>
+                            this.editing.setValue(
+                              EditingSearchParamValue.Items,
+                            )}
+                        >
+                          <sl-icon name="ui-checks" slot="prefix"></sl-icon>
+                          ${msg("Select Archived Items")}
+                        </sl-button>`
+                      : html`<sl-button
+                          size="small"
+                          variant="primary"
+                          ?disabled=${!this.collectionId}
+                          @click=${this.newWorkflow}
+                        >
+                          <sl-icon name="plus-lg" slot="prefix"></sl-icon>
+                          ${msg("Auto-Add with New Workflow")}
+                        </sl-button>`,
+                  ),
+                  html`<sl-skeleton class="w-[30ch] h-8"></sl-skeleton>`,
+                )}
+                ${when(
+                  !isArchivingDisabled(this.org),
+                  () =>
+                    html` <sl-button
+                      size="small"
+                      ?disabled=${!this.collection}
+                      @click=${() => {
+                        this.openDialogName = "uploadItem";
+
+                        track(AnalyticsTrackEvent.ClickCreateNew, {
+                          feature_name: FeatureName.upload,
+                        });
+                      }}
+                    >
+                      <sl-icon name="upload" slot="prefix"></sl-icon>
+                      ${msg("Import Archived Item")}
+                    </sl-button>`,
+                )}
               `
             : undefined,
       }),
+    });
+  }
+
+  private renderImportingOverlay() {
+    if (!this.uploadIds.size) return;
+
+    return updatingOverlay({
+      message: msg("Importing..."),
+      class: tw`rounded-lg`,
     });
   }
 
@@ -1363,18 +1568,23 @@ export class CollectionDetail extends BtrixElement {
     </btrix-archived-item-list-item>
   `;
 
-  private readonly guardedRenderReplay = (collection: Collection) => {
-    return guard([collection.crawlCount, this.replayEmbed], () =>
-      collection.crawlCount
-        ? html`<div class="relative">
-            ${guard([this.collectionId], this.renderReplay)}
-            ${when(
-              !this.replayEmbed,
-              () => html`<div class="absolute inset-0">${rwpSkeleton()}</div>`,
-            )}
-          </div>`
-        : this.renderEmptyState(),
-    );
+  private readonly guardedRenderReplay = () => {
+    const hasItems = this.archivedItemsPoll.value?.total;
+
+    return html`<div class=${clsx(!hasItems && tw`offscreen`)}>
+        ${guard([this.collectionId], this.renderReplay)}
+      </div>
+
+      ${when(
+        this.archivedItemsPoll.value,
+        (archivedItems) =>
+          archivedItems.total
+            ? this.replayEmbed
+              ? nothing
+              : rwpSkeleton()
+            : html`${this.renderEmptyState()}${this.renderImportingOverlay()}`,
+        this.renderSpinner,
+      )}`;
   };
 
   private readonly renderReplay = () => {
@@ -1440,6 +1650,35 @@ export class CollectionDetail extends BtrixElement {
       <sl-spinner></sl-spinner>
     </div>
   `;
+
+  private readonly newWorkflow = () => {
+    this.navigate.to(
+      `${this.navigate.orgBasePath}/${OrgTab.Workflows}/new#${"collections" satisfies SectionsEnum}`,
+      settingsForDuplicate({
+        workflow: {
+          autoAddCollections: [this.collectionId],
+        },
+      }),
+    );
+
+    const collection_name = html`<strong class="font-semibold"
+      >${this.collection?.name}</strong
+    >`;
+
+    this.notify.toast({
+      message: msg(
+        html`New workflow will auto-add items to ${collection_name}.`,
+      ),
+      variant: "success",
+      icon: "check2-circle",
+      id: "workflow-copied-status",
+      duration: 8000,
+    });
+
+    track(AnalyticsTrackEvent.ClickCreateNew, {
+      feature_name: FeatureName["workflow"],
+    });
+  };
 
   /**
    * Navigate RWP to collection home URL.
@@ -1542,44 +1781,6 @@ export class CollectionDetail extends BtrixElement {
     return collectionSchema.parse(data);
   }
 
-  /**
-   * Fetch web captures and update internal state
-   */
-  private async fetchArchivedItems(params?: APIPaginationQuery): Promise<void> {
-    this.cancelInProgressGetArchivedItems();
-    try {
-      this.archivedItems = await this.getArchivedItems({
-        ...params,
-        page:
-          params?.page ||
-          this.archivedItems?.page ||
-          parsePage(new URLSearchParams(location.search).get("page")),
-        pageSize:
-          params?.pageSize ||
-          this.archivedItems?.pageSize ||
-          INITIAL_ITEMS_PAGE_SIZE,
-      });
-    } catch (e) {
-      if ((e as Error).name === "AbortError") {
-        console.debug("Fetch web captures aborted to throttle");
-      } else {
-        this.notify.toast({
-          message: msg("Sorry, couldn’t retrieve web captures at this time."),
-          variant: "danger",
-          icon: "exclamation-octagon",
-          id: "update",
-        });
-      }
-    }
-  }
-
-  private cancelInProgressGetArchivedItems() {
-    if (this.getArchivedItemsController) {
-      this.getArchivedItemsController.abort(ABORT_REASON_THROTTLE);
-      this.getArchivedItemsController = null;
-    }
-  }
-
   private async getArchivedItems<T extends "crawl" | "upload">(
     params?: Partial<{
       crawlType: T;
@@ -1617,8 +1818,6 @@ export class CollectionDetail extends BtrixElement {
         },
       );
 
-      const { page, items } = this.archivedItems!;
-
       this.notify.toast({
         message: msg(str`Successfully removed item from Collection.`),
         variant: "success",
@@ -1626,10 +1825,25 @@ export class CollectionDetail extends BtrixElement {
         id: "update",
       });
       void this.fetchCollection();
-      void this.fetchArchivedItems({
+
+      const archivedItems = this.archivedItemsPoll.value;
+      let nextPage = this.archivedItemsPagination.page;
+
+      if (archivedItems) {
+        const { page, items } = archivedItems;
+
         // Update page if last item
-        page: items.length === 1 && page > 1 ? page - 1 : page,
-      });
+        nextPage = items.length === 1 && page > 1 ? page - 1 : page;
+      }
+
+      if (nextPage !== this.archivedItemsPagination.page) {
+        this.archivedItemsPagination = {
+          ...this.archivedItemsPagination,
+          page: nextPage,
+        };
+      } else {
+        void this.archivedItemsPoll.run();
+      }
     } catch (e) {
       console.debug((e as Error | undefined)?.message);
       this.notify.toast({

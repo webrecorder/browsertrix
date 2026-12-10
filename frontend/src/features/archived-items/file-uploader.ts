@@ -22,8 +22,10 @@ import orgUploadsContext from "@/context/org-uploads";
 import type { OrgUploadEventDetail } from "@/context/org-uploads/types";
 import type { BtrixTagsChangeEvent } from "@/features/archived-items/item-tags-input";
 import { type CollectionsChangeEvent } from "@/features/collections/collections-add";
+import { dialogLabel } from "@/layouts/dialogHeader";
 import { AnalyticsTrackEvent } from "@/trackEvents";
 import { DESCRIPTION_MAX_LENGTH } from "@/types/archivedItems";
+import { type Collection } from "@/types/collection";
 import { FeatureName, track } from "@/utils/analytics";
 import { maxLengthValidator } from "@/utils/form";
 
@@ -45,7 +47,7 @@ export type FileUploaderUploadedEvent = CustomEvent<{
  * ></btrix-file-uploader>
  * ```
  *
- * @event request-CollectionSavedEvent
+ * @fires btrix-org-upload
  */
 @customElement("btrix-file-uploader")
 @localized()
@@ -64,6 +66,9 @@ export class FileUploader extends BtrixElement {
 
   @property({ type: Boolean })
   open = false;
+
+  @property({ type: Object, attribute: false })
+  collection?: Collection;
 
   @state()
   private uploadingId?: string;
@@ -104,7 +109,6 @@ export class FileUploader extends BtrixElement {
   render() {
     return html`
       <btrix-dialog
-        .label=${msg("Upload WACZ")}
         .open=${this.open}
         class="[--width:60rem]"
         @sl-show=${() => (this.isDialogVisible = true)}
@@ -115,6 +119,10 @@ export class FileUploader extends BtrixElement {
           });
         }}
       >
+        ${dialogLabel({
+          title: msg("Upload WACZ"),
+          subtitle: this.collection?.name,
+        })}
         ${when(this.isDialogVisible, () => this.renderForm())}
       </btrix-dialog>
     `;
@@ -232,15 +240,20 @@ export class FileUploader extends BtrixElement {
           this.tagsToSave = e.detail.value;
         }}
       ></btrix-item-tags-input>
-      <div class="mt-4">
-        <btrix-collections-add
-          .collectionIds=${this.collectionIds}
-          label=${msg("Add to Collection")}
-          @collections-change=${(e: CollectionsChangeEvent) =>
-            (this.collectionIds = e.detail.collections)}
-        >
-        </btrix-collections-add>
-      </div>
+
+      ${when(
+        !this.collection,
+        () =>
+          html` <div class="mt-4">
+            <btrix-collections-add
+              .collectionIds=${this.collectionIds}
+              label=${msg("Add to Collection")}
+              @collections-change=${(e: CollectionsChangeEvent) =>
+                (this.collectionIds = e.detail.collections)}
+            >
+            </btrix-collections-add>
+          </div>`,
+      )}
     `;
   }
 
@@ -279,7 +292,7 @@ export class FileUploader extends BtrixElement {
       filename: file.name,
       name,
       description: description,
-      collections: this.collectionIds,
+      collections: this.collection ? [this.collection.id] : this.collectionIds,
       tags: this.tagsToSave,
     });
 
