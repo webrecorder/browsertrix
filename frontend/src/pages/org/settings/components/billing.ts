@@ -23,6 +23,8 @@ import {
   completeOnboardingStep,
   OnboardingStep,
 } from "@/utils/onboarding/onboardingEvents";
+import { isTrialing } from "@/utils/orgs";
+import { pluralOf } from "@/utils/pluralize";
 import { tw } from "@/utils/tailwind";
 
 const linkClassList = tw`text-primary transition-colors hover:text-primary-600`;
@@ -173,16 +175,24 @@ export class OrgSettingsBilling extends BtrixElement {
                       },
                     );
 
-                    const trialMessage = (detail?: string) => html`
-                      <span class="font-medium text-neutral-700">
-                        ${msg(str`Your trial ends ${future_cancel_date}`)}
-                      </span>
-                      ${when(detail, () => html`&mdash; ${detail}`)}
+                    const message = (text: string, detail?: string) => html`
+                      <div class="font-medium text-neutral-700 leading-4">
+                        ${text}
+                      </div>
+                      ${when(
+                        detail,
+                        () => html`<div class="text-xs mt-1">${detail}</div>`,
+                      )}
                     `;
+                    const trialMessage = (detail?: string) =>
+                      message(
+                        msg(str`Free trial ends ${future_cancel_date}`),
+                        detail,
+                      );
 
                     return html`
                       <div
-                        class="mb-3 flex items-center gap-2 border-b pb-3 text-neutral-500"
+                        class="mb-3 flex gap-2 border-b pb-3 text-neutral-500"
                       >
                         <sl-icon
                           name="info-circle"
@@ -197,7 +207,7 @@ export class OrgSettingsBilling extends BtrixElement {
                                 () =>
                                   trialMessage(
                                     msg(
-                                      "subscription will automatically continue",
+                                      "Your subscription will automatically continue",
                                     ),
                                   ),
                               ],
@@ -205,14 +215,17 @@ export class OrgSettingsBilling extends BtrixElement {
                                 SubscriptionStatus.TrialingCanceled,
                                 () =>
                                   trialMessage(
-                                    msg("subscribe to keep your account"),
+                                    msg("Subscribe to keep your account"),
                                   ),
                               ],
                             ],
                             () =>
-                              html`${msg(
-                                str`Your plan will be canceled on ${future_cancel_date}`,
-                              )}`,
+                              message(
+                                msg(
+                                  str`Your plan will be canceled on ${future_cancel_date}`,
+                                ),
+                                msg("Reactivate plan to keep your account"),
+                              ),
                           )}
                         </div>
                       </div>
@@ -220,15 +233,10 @@ export class OrgSettingsBilling extends BtrixElement {
                   },
                   () => html` <sl-skeleton></sl-skeleton> `,
                 )}
-                ${when(this.org?.subscription?.renewalDate, () => {
-                  const renewal_date = this.localize.date(
-                    this.org!.subscription!.renewalDate!,
-                    {
-                      month: "long",
-                      day: "numeric",
-                      year: "numeric",
-                    },
-                  );
+                ${when(this.org?.subscription?.renewalDate, (renewalDate) => {
+                  const renewal_date = this.localize.date(renewalDate, {
+                    dateStyle: "medium",
+                  });
 
                   return html`
                     <div
@@ -239,7 +247,9 @@ export class OrgSettingsBilling extends BtrixElement {
                         class="size-4 flex-shrink-0"
                       ></sl-icon>
                       <div class="font-medium text-neutral-700">
-                        ${msg(str`Your plan renews on ${renewal_date}`)}
+                        ${isTrialing(this.org)
+                          ? msg(str`Your paid plan starts on ${renewal_date}`)
+                          : msg(str`Your plan renews on ${renewal_date}`)}
                       </div>
                     </div>
                   `;
