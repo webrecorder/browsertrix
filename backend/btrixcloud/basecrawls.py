@@ -398,7 +398,7 @@ class BaseCrawlOps:
             except HTTPException as exc:
                 if exc.status_code != 404:
                     raise
-            	continue
+                continue
             if user and (crawl.userid != user.id) and not org.is_owner(user):
                 logger.warning(
                     "insufficient_permissions_to_delete_crawl",
@@ -1088,7 +1088,7 @@ class BaseCrawlOps:
             except HTTPException as exc:
                 if exc.status_code != 404:
                     raise
-            	continue
+                continue
             if crawl.type == "crawl":
                 crawls.append(crawl_id)
             if crawl.type == "upload":
