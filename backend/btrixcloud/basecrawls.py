@@ -10,7 +10,7 @@ from uuid import UUID
 
 import structlog
 import pymongo
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorClientSession, AsyncIOMotorDatabase
 
@@ -1552,9 +1552,12 @@ def init_base_crawls_api(
     )
     async def get_internal_replay(
         oid: UUID,
+        response: Response,
         crawl_id: str = Depends(crawl_internal_access_dep),
         withDependencies: bool = False,
     ):
+        response.headers["Access-Control-Allow-Origin"] = "http://localhost:9990"
+        response.headers["Access-Control-Allow-Headers"] = "*"
         return await ops.get_internal_crawl_resources(
             crawl_id, oid, with_dependencies=withDependencies
         )
