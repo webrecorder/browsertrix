@@ -28,7 +28,10 @@ from types_aiobotocore_s3 import S3Client as AIOS3Client
 from types_aiobotocore_s3.type_defs import CompletedPartTypeDef
 
 from .models import (
+    MAX_UPLOAD_PART_SIZE,
     PRESIGN_DURATION_SECONDS,
+    S3_MAX_UPLOAD_PARTS,
+    UPLOAD_PART_SIZE_STEP,
     AddedResponseName,
     BaseFile,
     CrawlFile,
@@ -56,6 +59,20 @@ else:
 logger: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
 CHUNK_SIZE = 1024 * 256
+
+
+def get_upload_part_size(part_number: int, min_size: int) -> int:
+    """size of a multipart upload part: min_size, doubled every
+    UPLOAD_PART_SIZE_STEP parts, capped at MAX_UPLOAD_PART_SIZE"""
+    size = min_size * 2 ** ((part_number - 1) // UPLOAD_PART_SIZE_STEP)
+    return min(size, max(min_size, MAX_UPLOAD_PART_SIZE))
+
+
+def get_max_upload_size(min_size: int) -> int:
+    """largest file do_upload_multipart can send before S3 runs out of parts"""
+    return sum(
+        get_upload_part_size(n, min_size) for n in range(1, S3_MAX_UPLOAD_PARTS + 1)
+    )
 
 
 # ============================================================================
@@ -465,7 +482,8 @@ class StorageOps:
 
             try:
                 while True:
-                    chunk = await get_next_chunk(file_, min_size)
+                    part_size = get_upload_part_size(part_number, min_size)
+                    chunk = await get_next_chunk(file_, part_size)
 
                     resp = await client.upload_part(
                         Bucket=bucket,
@@ -491,7 +509,7 @@ class StorageOps:
 
                     part_number += 1
 
-                    if len(chunk) < min_size:
+                    if len(chunk) < part_size:
                         break
 
                 await client.complete_multipart_upload(

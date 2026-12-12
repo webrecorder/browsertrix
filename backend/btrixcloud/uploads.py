@@ -35,7 +35,7 @@ from .models import (
     User,
 )
 from .pagination import DEFAULT_PAGE_SIZE, paginated_format
-from .storages import CHUNK_SIZE
+from .storages import CHUNK_SIZE, get_max_upload_size
 from .utils import dt_now, to_async_iterable
 
 logger: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
@@ -819,6 +819,13 @@ def init_uploads_api(app, user_dep: Callable[[str], AsyncGenerator[User, None]],
         org: Organization = Depends(org_crawl_dep),
         user: User = Depends(user_dep),
     ) -> dict[str, Any]:
+        # refuse a known-too-large upload now rather than after hours of sending
+        content_length = request.headers.get("content-length", "")
+        if content_length.isdigit() and int(content_length) > get_max_upload_size(
+            MIN_UPLOAD_PART_SIZE
+        ):
+            raise HTTPException(status_code=413, detail="upload_too_large")
+
         name = unquote(name)
         description = unquote(description)
         colls_list = []
