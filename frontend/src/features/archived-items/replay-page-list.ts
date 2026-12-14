@@ -112,11 +112,7 @@ export class ArchivedItemReplayPageList extends BtrixElement {
       );
 
       if (pages.items.length && !this.replayPage.value.url) {
-        const firstPage = pages.items[0];
-        this.replayPage.setValue({
-          url: firstPage.url,
-          ts: formatRwpTimestamp(firstPage.ts),
-        });
+        this.selectPage(pages.items[0]);
       }
 
       return pages;
@@ -285,15 +281,7 @@ export class ArchivedItemReplayPageList extends BtrixElement {
       >
         <button
           class="flex-1 block overflow-hidden text-left py-1.5 pl-3 pr-1.5"
-          @click=${() =>
-            this.dispatchEvent(
-              new CustomEvent<ReplayPageListSelectEvent["detail"]>(
-                "btrix-select",
-                {
-                  detail: { item: page },
-                },
-              ),
-            )}
+          @click=${() => this.selectPage(page)}
         >
           <div class="truncate leading-5 pointer-events-none">
             ${page.title
@@ -334,19 +322,7 @@ export class ArchivedItemReplayPageList extends BtrixElement {
         <btrix-table-cell rowClickTarget="button">
           <button
             class="text-left overflow-hidden"
-            @click=${() => {
-              this.dispatchEvent(
-                new CustomEvent<ReplayPageListSelectEvent["detail"]>(
-                  "btrix-select",
-                  {
-                    detail: { item: page },
-                  },
-                ),
-              );
-              this.shadowRoot
-                ?.querySelector(".replay-panel")
-                ?.scrollIntoView({ block: "start", behavior: "smooth" });
-            }}
+            @click=${() => this.selectPage(page)}
           >
             ${page.title
               ? html`<div class="truncate font-medium">${page.title}</div>`
@@ -518,5 +494,13 @@ export class ArchivedItemReplayPageList extends BtrixElement {
 
   private clearFilters() {
     this.filterBy.setValue({});
+  }
+
+  private selectPage(page: ArchivedItemPage) {
+    this.dispatchEvent(
+      new CustomEvent<ReplayPageListSelectEvent["detail"]>("btrix-select", {
+        detail: { item: page },
+      }),
+    );
   }
 }
