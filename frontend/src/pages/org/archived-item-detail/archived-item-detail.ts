@@ -1096,7 +1096,7 @@ export class ArchivedItemDetail extends BtrixElement {
             crawlType
               ? undefined
               : // Light theme is set for crawls using theme stylesheet
-                "--rwp-replay-theme: light dark",
+                "--rwp-replay-theme: normal",
           )}
           source="${replaySource}"
           coll="${this.itemId}"
