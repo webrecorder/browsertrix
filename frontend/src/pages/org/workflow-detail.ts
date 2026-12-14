@@ -1962,7 +1962,9 @@ export class WorkflowDetail extends BtrixElement {
     const replayStartTs = this.replayStartPage?.ts || "";
 
     return html`
-      <div class="aspect-video overflow-hidden rounded-lg border mb-3">
+      <div
+        class="aspect-video overflow-hidden rounded-lg border mb-3 replay-panel scroll-mt-2"
+      >
         ${guard(
           [replaySource, replayStartUrl, replayStartTs],
           () =>
@@ -2004,6 +2006,9 @@ export class WorkflowDetail extends BtrixElement {
             ts: formatRwpTimestamp(page.ts),
           });
           this.navigateReplayEmbed(e.detail.item);
+          this.shadowRoot
+            ?.querySelector(".replay-panel")
+            ?.scrollIntoView({ block: "start", behavior: "smooth" });
         }}
       ></btrix-archived-item-replay-page-list>
     `;

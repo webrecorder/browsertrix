@@ -551,6 +551,9 @@ export class ArchivedItemDetail extends BtrixElement {
                       ts: formatRwpTimestamp(page.ts),
                     });
                     this.navigateReplayEmbed(e.detail.item);
+                    this.shadowRoot
+                      ?.querySelector(".replay-panel")
+                      ?.scrollIntoView({ block: "start", behavior: "smooth" });
                   }}
                 ></btrix-archived-item-replay-page-list>`,
                 [
