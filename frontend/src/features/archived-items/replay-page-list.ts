@@ -427,7 +427,11 @@ export class ArchivedItemReplayPageList extends BtrixElement {
       @focus=${closePopover}
       @click=${closePopover}
     >
-      <sl-menu>
+      <sl-menu
+        @mouseover=${(e: Event) =>
+          // Prevent popover from opening
+          e.stopPropagation()}
+      >
         ${when(
           this.reviewUrl,
           (url) =>
