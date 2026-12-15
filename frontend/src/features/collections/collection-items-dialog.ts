@@ -1303,12 +1303,21 @@ export class CollectionItemsDialog extends BtrixElement {
     this.deselectedItems.clear();
     this.savedDeselectedItems.clear();
 
-    void this.fetchWorkflows({
+    await this.fetchWorkflows({
       page: parsePage(
         new URLSearchParams(location.search).get("workflowsPage"),
       ),
       pageSize: DEFAULT_PAGE_SIZE,
     });
+
+    if (
+      this.workflows &&
+      !this.workflows.total &&
+      this.org?.bytesStoredUploads
+    ) {
+      this.activeTab = "upload";
+    }
+
     void this.fetchCrawls({
       page: parsePage(new URLSearchParams(location.search).get("crawlsPage")),
       pageSize: DEFAULT_PAGE_SIZE,
