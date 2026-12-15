@@ -18,6 +18,10 @@ import { pluralOfConcurrentCrawls } from "@/plurals/concurrent-crawls";
 import { pluralOfPages } from "@/plurals/pages";
 import { SubscriptionStatus, type BillingPortal } from "@/types/billing";
 import type { Metrics, OrgData, OrgQuotas } from "@/types/org";
+import {
+  billingIntervalLabel,
+  executionQuotaResetInterval,
+} from "@/utils/billing";
 import { humanizeExecutionSeconds } from "@/utils/executionTimeFormatter";
 import {
   completeOnboardingStep,
@@ -252,6 +256,9 @@ export class OrgSettingsBilling extends BtrixElement {
                   const renewal_date = this.localize.date(renewalDate, {
                     dateStyle: "medium",
                   });
+                  const billing_interval = billingIntervalLabel(
+                    this.org!.subscription!.billingInterval,
+                  );
 
                   return html`
                     <div
@@ -265,7 +272,9 @@ export class OrgSettingsBilling extends BtrixElement {
                         ${isTrialing(this.org) &&
                         renewalDate === this.org?.subscription?.futureCancelDate
                           ? msg(str`Your paid plan starts on ${renewal_date}`)
-                          : msg(str`Your plan renews on ${renewal_date}`)}
+                          : msg(
+                              str`Your plan renews ${billing_interval} on ${renewal_date}`,
+                            )}
                       </div>
                     </div>
                   `;
@@ -512,6 +521,12 @@ export class OrgSettingsBilling extends BtrixElement {
 
   private readonly renderMonthlyQuotas = (quotas: OrgQuotas) => {
     const usesPlanPool = quotas.planExecMinutes > 0;
+    const reset_interval = this.org
+      ? executionQuotaResetInterval(this.org)
+      : null;
+    const billing_interval = reset_interval
+      ? billingIntervalLabel(reset_interval)
+      : null;
     const max_exec_minutes_per_month = this.localize.number(
       quotas.maxExecMinutesPerMonth,
       {
@@ -537,11 +552,17 @@ export class OrgSettingsBilling extends BtrixElement {
       <ul class="leading-relaxed text-neutral-700">
         <li>
           ${usesPlanPool
-            ? msg(
-                str`${plan_exec_minutes} of execution time, reset on each renewal`,
-              )
+            ? billing_interval
+              ? msg(
+                  str`${plan_exec_minutes} of execution time ${billing_interval}`,
+                )
+              : msg(
+                  str`${plan_exec_minutes} of execution time, reset on each renewal`,
+                )
             : hasExecutionMinuteQuota(this.org)
-              ? msg(str`${max_exec_minutes_per_month} of execution time`)
+              ? msg(
+                  str`${max_exec_minutes_per_month} of execution time per calendar month`,
+                )
               : msg("Unlimited execution time")}
         </li>
         <li>
