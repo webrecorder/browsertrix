@@ -1026,7 +1026,7 @@ def test_subscription_events_log_filter_sort(admin_auth_headers):
     for event in events:
         cancel_date = event.get("futureCancelDate")
         if cancel_date and last_date:
-            assert last_id <= cancel_date
+            assert last_date <= cancel_date
         if cancel_date:
             last_date = cancel_date
 
@@ -1043,7 +1043,7 @@ def test_subscription_events_log_filter_sort(admin_auth_headers):
     for event in events:
         cancel_date = event.get("futureCancelDate")
         if cancel_date and last_date:
-            assert last_id >= cancel_date
+            assert last_date >= cancel_date
         if cancel_date:
             last_date = cancel_date
 
