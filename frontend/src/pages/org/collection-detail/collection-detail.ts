@@ -273,7 +273,15 @@ export class CollectionDetail extends BtrixElement {
     },
   };
 
+  /**
+   * Whether there are archived items or workflows for users to select
+   * in the "Configure Items" dialog
+   */
   private get canSelectItems() {
+    if (this.org?.bytesStoredFinishedCrawls || this.org?.bytesStoredUploads) {
+      return Promise.resolve(true);
+    }
+
     return Promise.all([
       this.workflowCountTask.taskComplete,
       this.archivedItemsPoll.taskComplete,
