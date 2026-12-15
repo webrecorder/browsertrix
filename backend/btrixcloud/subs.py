@@ -91,7 +91,9 @@ class SubOps:
             subId=create.subId,
             status=create.status,
             planId=create.planId,
+            futureCancelDate=create.futureCancelDate,
             renewalDate=create.renewalDate,
+            billingInterval=create.billingInterval,
         )
 
         new_org = await self.org_ops.create_org(
@@ -122,7 +124,9 @@ class SubOps:
             subId=sub_import.subId,
             status=sub_import.status,
             planId=sub_import.planId,
+            futureCancelDate=sub_import.futureCancelDate,
             renewalDate=sub_import.renewalDate,
+            billingInterval=sub_import.billingInterval,
         )
         await self.org_ops.add_subscription_to_org(subscription, sub_import.oid)
 

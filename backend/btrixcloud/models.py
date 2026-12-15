@@ -2185,6 +2185,14 @@ class PlansResponse(BaseModel):
 
 
 # ============================================================================
+class BillingInterval(BaseModel):
+    """Subscription billing interval"""
+
+    interval: Literal["day", "week", "month", "year"]
+    count: int = Field(default=1, ge=1)
+
+
+# ============================================================================
 class SubscriptionEventOut(BaseModel):
     """Fields to add to output models for subscription events"""
 
@@ -2201,9 +2209,13 @@ class SubscriptionCreate(BaseModel):
     status: SubscriptionStatus
     planId: str
 
+    billingInterval: BillingInterval
+
+    futureCancelDate: datetime | None = None
+    renewalDate: datetime | None = None
+
     firstAdminInviteEmail: EmailStr
     quotas: OrgQuotas | None = None
-    renewalDate: datetime | None = None
 
 
 # ============================================================================
@@ -2222,7 +2234,10 @@ class SubscriptionImport(BaseModel):
     planId: str
     oid: UUID
 
+    futureCancelDate: datetime | None = None
     renewalDate: datetime | None = None
+
+    billingInterval: BillingInterval
 
 
 # ============================================================================
@@ -2240,8 +2255,12 @@ class SubscriptionUpdate(BaseModel):
     status: SubscriptionStatus
     planId: str
 
+    billingInterval: BillingInterval
+
     futureCancelDate: datetime | None = None
     renewalDate: datetime | None = None
+
+    firstAdminInviteEmail: EmailStr | None = None
     quotas: OrgQuotasIn | None = None
 
 
@@ -2389,6 +2408,8 @@ class Subscription(BaseModel):
     """When the subscription next renews and plan execution minutes refill, if known."""
 
     readOnlyOnCancel: bool = False
+
+    billingInterval: BillingInterval
 
 
 # ============================================================================

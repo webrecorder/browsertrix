@@ -670,6 +670,7 @@ class OrgOps(BaseOrgs):
             "subscription.status": update.status,
             "subscription.planId": update.planId,
             "subscription.futureCancelDate": update.futureCancelDate,
+            "subscription.billingInterval": update.billingInterval.model_dump(),
         }
 
         if update.renewalDate is not None:
