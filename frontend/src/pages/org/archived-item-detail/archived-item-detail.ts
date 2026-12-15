@@ -164,6 +164,9 @@ export class ArchivedItemDetail extends BtrixElement {
   @state()
   private missingDependenciesOpen = false;
 
+  @state()
+  private replayStartPage?: ReplayPage;
+
   private readonly replayView = new SearchParamsValue<ReplayView | undefined>(
     this,
     (value, params) => {
@@ -292,7 +295,7 @@ export class ArchivedItemDetail extends BtrixElement {
     args: () => [this.item, this.dependenciesPage] as const,
   });
 
-  willUpdate(changedProperties: PropertyValues<this>) {
+  willUpdate(changedProperties: PropertyValues) {
     if (changedProperties.has("itemId") && this.itemId) {
       if (changedProperties.get("itemId")) {
         this.resetItem();
@@ -372,6 +375,24 @@ export class ArchivedItemDetail extends BtrixElement {
         }
       }
     }
+
+    if (changedProperties.has("item") && this.item) {
+      if (!this.replayStartPage && this.item.firstSeed) {
+        this.replayStartPage = { url: this.item.firstSeed };
+      }
+    }
+
+    if (changedProperties.has("replayPage.internalValue")) {
+      if (!this.replayStartPage && this.replayPage.value.url) {
+        this.replayStartPage = this.replayPage.value;
+      }
+    }
+  }
+
+  protected firstUpdated(_changedProperties: PropertyValues): void {
+    if (!this.replayStartPage && this.replayPage.value.url) {
+      this.replayStartPage = this.replayPage.value;
+    }
   }
 
   private resetItem() {
@@ -388,6 +409,7 @@ export class ArchivedItemDetail extends BtrixElement {
     this.qaRuns = undefined;
     this.mostRecentNonFailedQARun = undefined;
     this.mostRecentSuccessQARun = undefined;
+    this.replayStartPage = undefined;
   }
 
   connectedCallback(): void {
@@ -522,7 +544,16 @@ export class ArchivedItemDetail extends BtrixElement {
                   .itemId=${this.itemId}
                   .reviewUrl=${this.reviewUrl}
                   @btrix-select=${(e: ReplayPageListSelectEvent) => {
+                    const page = e.detail.item;
+
+                    this.replayPage.setValue({
+                      url: page.url,
+                      ts: formatRwpTimestamp(page.ts),
+                    });
                     this.navigateReplayEmbed(e.detail.item);
+                    this.shadowRoot
+                      ?.querySelector(".replay-panel")
+                      ?.scrollIntoView({ block: "start", behavior: "smooth" });
                   }}
                 ></btrix-archived-item-replay-page-list>`,
                 [
@@ -1052,24 +1083,25 @@ export class ArchivedItemDetail extends BtrixElement {
     const config = JSON.stringify({ headers });
     const crawlType = isCrawl(this.item);
 
+    const replayStartUrl = this.replayStartPage?.url || "";
+    const replayStartTs = this.replayStartPage?.ts || "";
+
     // TODO Investigate in RWP why re-rendering with the same attributes causes `rwp-url-change` to fire again;
     // guard should prevent this for now
     return html`${guard(
-      [replaySource, this.replayPage.value.url, this.replayPage.value.ts],
+      [replaySource, replayStartUrl, replayStartTs],
       () =>
         html`<replay-web-page
           style=${ifDefined(
             crawlType
               ? undefined
               : // Light theme is set for crawls using theme stylesheet
-                "--rwp-replay-theme: light dark",
+                "--rwp-replay-theme: normal",
           )}
           source="${replaySource}"
           coll="${this.itemId}"
-          url=${this.replayPage.value.url ||
-          /* must be empty string to reset the attribute: */ ""}
-          ts=${this.replayPage.value.ts ||
-          /* must be empty string to reset the attribute: */ ""}
+          url=${replayStartUrl}
+          ts=${this.replayPage.value.ts}
           config="${config}"
           replayBase="/replay/"
           noSandbox="true"
@@ -1088,7 +1120,7 @@ export class ArchivedItemDetail extends BtrixElement {
               this.replayPage.setValue(e.detail);
             }
 
-            if (this.itemType === "crawl") {
+            if (crawlType) {
               completeOnboardingStep(OnboardingStep.ReplayItem);
             }
           }}

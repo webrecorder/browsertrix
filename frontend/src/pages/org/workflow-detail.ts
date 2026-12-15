@@ -162,6 +162,9 @@ export class WorkflowDetail extends BtrixElement {
   private crawlToDelete: Crawl | null = null;
 
   @state()
+  private replayStartPage?: ReplayPage;
+
+  @state()
   private crawlsParams: { state?: CrawlState[] } & APIPaginationQuery = {
     page: parsePage(
       new URLSearchParams(location.search).get(CRAWLS_PAGINATION_NAME),
@@ -242,7 +245,13 @@ export class WorkflowDetail extends BtrixElement {
     task: async ([lastCrawlId], { signal }) => {
       if (!lastCrawlId) return null;
 
-      return await this.getCrawl(lastCrawlId, signal);
+      const crawl = await this.getCrawl(lastCrawlId, signal);
+
+      if (!this.replayStartPage && crawl.firstSeed) {
+        this.replayStartPage = { url: crawl.firstSeed };
+      }
+
+      return crawl;
     },
     args: () => [this.lastCrawlId] as const,
   });
@@ -522,9 +531,19 @@ export class WorkflowDetail extends BtrixElement {
     if (changedProperties.has("lastCrawlId")) {
       this.replayPage.setValue({});
     }
+
+    if (changedProperties.has("replayPage.internalValue")) {
+      if (!this.replayStartPage && this.replayPage.value.url) {
+        this.replayStartPage = this.replayPage.value;
+      }
+    }
   }
 
   firstUpdated() {
+    if (!this.replayStartPage && this.replayPage.value.url) {
+      this.replayStartPage = this.replayPage.value;
+    }
+
     if (this.openDialogName === "scale") {
       void this.showDialog();
     } else if (this.editDialog.value === EditDialogValues.Exclusions) {
@@ -1864,10 +1883,7 @@ export class WorkflowDetail extends BtrixElement {
             })
           : nothing,
       )}
-      ${guard(
-        [this.lastCrawlId, this.replayPage.value.url, this.replayPage.value.ts],
-        () => when(this.latestCrawlTask.value, this.renderReplay),
-      )}
+      ${when(this.latestCrawlTask.value, this.renderReplay)}
     `;
   };
 
@@ -1942,42 +1958,57 @@ export class WorkflowDetail extends BtrixElement {
     const headers = this.authState?.headers;
     const config = JSON.stringify({ headers });
 
+    const replayStartUrl = this.replayStartPage?.url || "";
+    const replayStartTs = this.replayStartPage?.ts || "";
+
     return html`
-      <div class="aspect-video overflow-hidden rounded-lg border mb-3">
-        <replay-web-page
-          source="${replaySource}"
-          url=${this.replayPage.value.url ||
-          latestCrawl.firstSeed ||
-          /* must be empty string to reset the attribute: */ ""}
-          ts=${(this.replayPage.value.url && this.replayPage.value.ts) ||
-          /* must be empty string to reset the attribute: */ ""}
-          config="${config}"
-          replayBase="/replay/"
-          noSandbox="true"
-          noCache="true"
-          @rwp-url-change=${(e: RwpUrlChangeEvent) => {
-            const url = e.detail.url;
+      <div
+        class="aspect-video overflow-hidden rounded-lg border mb-3 replay-panel scroll-mt-2"
+      >
+        ${guard(
+          [replaySource, replayStartUrl, replayStartTs],
+          () =>
+            html`<replay-web-page
+              source="${replaySource}"
+              url=${replayStartUrl}
+              ts=${replayStartTs}
+              config="${config}"
+              replayBase="/replay/"
+              noSandbox="true"
+              noCache="true"
+              @rwp-url-change=${(e: RwpUrlChangeEvent) => {
+                const url = e.detail.url;
 
-            if (
-              !(
-                "replayNotFoundError" in e.detail &&
-                e.detail.replayNotFoundError
-              ) &&
-              url
-            ) {
-              this.replayPage.setValue(e.detail);
-            }
+                if (
+                  !(
+                    "replayNotFoundError" in e.detail &&
+                    e.detail.replayNotFoundError
+                  ) &&
+                  url
+                ) {
+                  this.replayPage.setValue(e.detail);
+                }
 
-            completeOnboardingStep(OnboardingStep.ReplayItem);
-          }}
-        ></replay-web-page>
+                completeOnboardingStep(OnboardingStep.ReplayItem);
+              }}
+            ></replay-web-page>`,
+        )}
       </div>
       <btrix-archived-item-replay-page-list
         view=${ReplayView.Stacked}
         .itemId=${latestCrawl.id}
         .reviewUrl=${this.reviewUrl}
         @btrix-select=${(e: ReplayPageListSelectEvent) => {
+          const page = e.detail.item;
+
+          this.replayPage.setValue({
+            url: page.url,
+            ts: formatRwpTimestamp(page.ts),
+          });
           this.navigateReplayEmbed(e.detail.item);
+          this.shadowRoot
+            ?.querySelector(".replay-panel")
+            ?.scrollIntoView({ block: "start", behavior: "smooth" });
         }}
       ></btrix-archived-item-replay-page-list>
     `;
