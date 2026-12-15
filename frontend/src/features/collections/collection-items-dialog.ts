@@ -27,6 +27,9 @@ import type {
   SortOptions,
 } from "@/features/archived-items/item-list-controls";
 import { dialogClassesForHeader, dialogLabel } from "@/layouts/dialogHeader";
+import { emptyMessage } from "@/layouts/emptyMessage";
+import { OrgTab } from "@/routes";
+import { AnalyticsTrackEvent } from "@/trackEvents";
 import type {
   APIPaginatedList,
   APIPaginationQuery,
@@ -34,12 +37,15 @@ import type {
 } from "@/types/api";
 import type { ArchivedItem, Crawl, Upload, Workflow } from "@/types/crawler";
 import { SortDirection } from "@/types/utils";
+import { FeatureName, track } from "@/utils/analytics";
 import { isApiError } from "@/utils/api";
+import { settingsForDuplicate } from "@/utils/crawl-workflows/settingsForDuplicate";
 import { finishedCrawlStates, isCrawl } from "@/utils/crawler";
 import { stopProp } from "@/utils/events";
 import { computeSelectionDelta } from "@/utils/nested-selection-difference";
 import { pluralOf } from "@/utils/pluralize";
 import { tw } from "@/utils/tailwind";
+import { type SectionsEnum } from "@/utils/workflow";
 
 const TABS = ["crawl", "upload"] as const;
 type Tab = (typeof TABS)[number];
@@ -559,6 +565,27 @@ export class CollectionItemsDialog extends BtrixElement {
   private readonly renderOrgWorkflows = () => {
     if (!this.workflows) {
       return this.renderLoading();
+    }
+
+    if (!this.workflows.total) {
+      return emptyMessage({
+        message: msg("Your org doesn’t have any crawl workflows yet."),
+        detail: this.isCrawler
+          ? msg(
+              "Set up a crawl workflow to automate adding crawls to this collection.",
+            )
+          : undefined,
+        actions: this.isCrawler
+          ? html`<sl-button
+              size="small"
+              ?disabled=${!this.collectionId}
+              @click=${this.newWorkflow}
+            >
+              <sl-icon name="plus-lg" slot="prefix"></sl-icon>
+              ${msg("Create New Workflow")}
+            </sl-button>`
+          : undefined,
+      });
     }
 
     return html`<section class="flex-1 p-3">
@@ -1102,6 +1129,37 @@ export class CollectionItemsDialog extends BtrixElement {
     this.dependenciesTask.abort();
   }
 
+  private readonly newWorkflow = async () => {
+    await this.dialog.hide();
+
+    this.navigate.to(
+      `${this.navigate.orgBasePath}/${OrgTab.Workflows}/new#${"collections" satisfies SectionsEnum}`,
+      settingsForDuplicate({
+        workflow: {
+          autoAddCollections: [this.collectionId],
+        },
+      }),
+    );
+
+    const collection_name = html`<strong class="font-semibold"
+      >${this.collectionName}</strong
+    >`;
+
+    this.notify.toast({
+      message: msg(
+        html`New workflow will auto-add items to ${collection_name}.`,
+      ),
+      variant: "success",
+      icon: "check2-circle",
+      id: "workflow-copied-status",
+      duration: 8000,
+    });
+
+    track(AnalyticsTrackEvent.ClickCreateNew, {
+      feature_name: FeatureName["workflow"],
+    });
+  };
+
   private get difference() {
     // Map component state to generic selection state
     const containers = new Map<
@@ -1303,12 +1361,21 @@ export class CollectionItemsDialog extends BtrixElement {
     this.deselectedItems.clear();
     this.savedDeselectedItems.clear();
 
-    void this.fetchWorkflows({
+    await this.fetchWorkflows({
       page: parsePage(
         new URLSearchParams(location.search).get("workflowsPage"),
       ),
       pageSize: DEFAULT_PAGE_SIZE,
     });
+
+    if (
+      this.workflows &&
+      !this.workflows.total &&
+      this.org?.bytesStoredUploads
+    ) {
+      this.activeTab = "upload";
+    }
+
     void this.fetchCrawls({
       page: parsePage(new URLSearchParams(location.search).get("crawlsPage")),
       pageSize: DEFAULT_PAGE_SIZE,
