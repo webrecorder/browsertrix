@@ -1589,6 +1589,14 @@ class OrgOps(BaseOrgs):
             new_storage_ref = StorageRef(name=storage_name, custom=False)
 
         org = Organization.from_dict(stream_org)
+        if org.quotas.planExecMinutes > 0 and org.quotas.maxExecMinutesPerMonth != 0:
+            logger.warning(
+                "exec_quota_plan_minutes_overrides_monthly",
+                oid=oid,
+                plan_exec_minutes=org.quotas.planExecMinutes,
+                previous_max_exec_minutes_per_month=org.quotas.maxExecMinutesPerMonth,
+            )
+            org.quotas.maxExecMinutesPerMonth = 0
         if storage_name and new_storage_ref:
             org.storage = new_storage_ref
         await self.orgs.insert_one(org.to_dict())
