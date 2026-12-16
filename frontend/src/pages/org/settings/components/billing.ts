@@ -16,12 +16,11 @@ import {
 import { columns } from "@/layouts/columns";
 import { pluralOfConcurrentCrawls } from "@/plurals/concurrent-crawls";
 import { pluralOfPages } from "@/plurals/pages";
+import { planRenewalLabel } from "@/plurals/plan-renewal";
+import { resetIntervalLabel } from "@/plurals/reset-interval";
 import { SubscriptionStatus, type BillingPortal } from "@/types/billing";
 import type { Metrics, OrgData, OrgQuotas } from "@/types/org";
-import {
-  billingIntervalLabel,
-  executionQuotaResetInterval,
-} from "@/utils/billing";
+import { executionQuotaResetInterval } from "@/utils/billing";
 import { humanizeExecutionSeconds } from "@/utils/executionTimeFormatter";
 import {
   completeOnboardingStep,
@@ -256,8 +255,9 @@ export class OrgSettingsBilling extends BtrixElement {
                   const renewal_date = this.localize.date(renewalDate, {
                     dateStyle: "medium",
                   });
-                  const billing_interval = billingIntervalLabel(
+                  const renewal_label = planRenewalLabel(
                     this.org!.subscription!.billingInterval,
+                    renewal_date,
                   );
 
                   return html`
@@ -272,9 +272,7 @@ export class OrgSettingsBilling extends BtrixElement {
                         ${isTrialing(this.org) &&
                         renewalDate === this.org?.subscription?.futureCancelDate
                           ? msg(str`Your paid plan starts on ${renewal_date}`)
-                          : msg(
-                              str`Your plan renews ${billing_interval} on ${renewal_date}`,
-                            )}
+                          : renewal_label}
                       </div>
                     </div>
                   `;
@@ -524,9 +522,9 @@ export class OrgSettingsBilling extends BtrixElement {
     const reset_interval = this.org
       ? executionQuotaResetInterval(this.org)
       : null;
-    const billing_interval = reset_interval
-      ? billingIntervalLabel(reset_interval)
-      : null;
+    const reset_description = reset_interval
+      ? resetIntervalLabel(reset_interval)
+      : msg("Resets on renewal.");
     const max_exec_minutes_per_month = this.localize.number(
       quotas.maxExecMinutesPerMonth,
       {
@@ -552,13 +550,8 @@ export class OrgSettingsBilling extends BtrixElement {
       <ul class="leading-relaxed text-neutral-700">
         <li>
           ${usesPlanPool
-            ? billing_interval
-              ? msg(
-                  str`${plan_exec_minutes} of execution time ${billing_interval}`,
-                )
-              : msg(
-                  str`${plan_exec_minutes} of execution time, reset on each renewal`,
-                )
+            ? html`${msg(str`${plan_exec_minutes} of execution time.`)}
+              ${reset_description}`
             : hasExecutionMinuteQuota(this.org)
               ? msg(
                   str`${max_exec_minutes_per_month} of execution time per calendar month`,
