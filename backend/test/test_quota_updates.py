@@ -170,3 +170,72 @@ async def test_update_quotas_add(org_ops: OrgOps):
     }
     assert update_dict_2["$push"]["quotaUpdates"]["subEventId"] is None
     assert update_dict_2["$inc"] == {}
+
+
+@pytest.mark.asyncio
+async def test_inc_org_time_stats_plan_mode_ignores_monthly_usage(org_ops: OrgOps):
+    org = get_org(
+        OrgQuotas(maxExecMinutesPerMonth=0, planExecMinutes=180),
+        monthly=100,
+        planExecSecondsAvailable=180 * 60,
+    )
+    org_ops.orgs.find_one = AsyncMock(return_value=org.to_dict())
+    org_ops.orgs.find_one_and_update = AsyncMock(return_value=org.to_dict())
+
+    await org_ops.inc_org_time_stats(org.id, 60, is_exec_time=True)
+
+    calls = org_ops.orgs.find_one_and_update.call_args_list
+    assert len(calls) == 2
+    yymm = dt_now().strftime("%Y-%m")
+    usage_update = calls[0][0][1]
+    plan_update = calls[1][0][1]
+    assert usage_update["$inc"] == {f"crawlExecSeconds.{yymm}": 60}
+    assert plan_update["$inc"] == {f"planExecSeconds.{yymm}": 60}
+    assert plan_update["$set"] == {"planExecSecondsAvailable": 180 * 60 - 60}
+
+
+@pytest.mark.asyncio
+async def test_update_quotas_plan_exec_clears_legacy_monthly_quota(org_ops: OrgOps):
+    org = get_org(OrgQuotas(maxExecMinutesPerMonth=180, planExecMinutes=0))
+    org_ops.orgs.find_one = AsyncMock(return_value=org.to_dict())
+    org_ops.orgs.find_one_and_update = AsyncMock(return_value=org.to_dict())
+
+    await org_ops.update_quotas(
+        org,
+        OrgQuotasIn(planExecMinutes=360, maxExecMinutesPerMonth=180),
+        "set",
+    )
+
+    update_dict = org_ops.orgs.find_one_and_update.call_args[0][1]
+    assert update_dict["$set"] == {
+        "quotas.planExecMinutes": 360,
+        "quotas.maxExecMinutesPerMonth": 0,
+    }
+    assert update_dict["$inc"] == {"planExecSecondsAvailable": 360 * 60}
+
+
+@pytest.mark.asyncio
+async def test_update_quotas_plan_org_clears_monthly_quota(org_ops: OrgOps):
+    org = get_org(OrgQuotas(maxExecMinutesPerMonth=0, planExecMinutes=360))
+    org_ops.orgs.find_one = AsyncMock(return_value=org.to_dict())
+    org_ops.orgs.find_one_and_update = AsyncMock(return_value=org.to_dict())
+
+    await org_ops.update_quotas(org, OrgQuotasIn(maxExecMinutesPerMonth=180), "set")
+
+    update_dict = org_ops.orgs.find_one_and_update.call_args[0][1]
+    assert update_dict["$set"] == {"quotas.maxExecMinutesPerMonth": 0}
+
+
+@pytest.mark.asyncio
+async def test_refill_plan_minutes_clears_legacy_monthly_quota(org_ops: OrgOps):
+    org = get_org(OrgQuotas(maxExecMinutesPerMonth=180, planExecMinutes=0))
+    org_ops.orgs.find_one_and_update = AsyncMock(return_value=org.to_dict())
+
+    await org_ops.refill_plan_minutes(org, 360, sub_event_id="event-1")
+
+    update = org_ops.orgs.find_one_and_update.call_args[0][1]
+    assert update["$set"] == {
+        "quotas.planExecMinutes": 360,
+        "quotas.maxExecMinutesPerMonth": 0,
+        "planExecSecondsAvailable": 360 * 60,
+    }
