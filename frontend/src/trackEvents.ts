@@ -24,6 +24,10 @@ export enum AnalyticsTrackEvent {
    */
   ExpandWorkflowFormSection = "Expand workflow form section",
   /**
+   * Archived items
+   */
+  ApplyBulkActionsToItems = "Apply bulk actions to items",
+  /**
    * Browser profiles
    */
   StartBrowser = "Start browser",
