@@ -527,6 +527,14 @@ class OrgOps(BaseOrgs):
             slug = slug_from_name(name)
 
         quotas = quotas or OrgQuotas()
+        if quotas.planExecMinutes > 0 and quotas.maxExecMinutesPerMonth != 0:
+            logger.warning(
+                "exec_quota_plan_minutes_overrides_monthly",
+                name=name,
+                plan_exec_minutes=quotas.planExecMinutes,
+                previous_max_exec_minutes_per_month=quotas.maxExecMinutesPerMonth,
+            )
+            quotas.maxExecMinutesPerMonth = 0
 
         org = Organization(
             id=id_,
@@ -817,14 +825,25 @@ class OrgOps(BaseOrgs):
                     )
                     quotas = OrgQuotasIn(**updated_org["quotas"])
 
-                if (
-                    mode == "set"
-                    and quotas.planExecMinutes is not None
-                    and quotas.planExecMinutes > 0
-                    and quotas.maxExecMinutesPerMonth is None
-                ):
-                    # planExecMinutes replaces deprecated monthly quota
-                    quotas.maxExecMinutesPerMonth = 0
+                if mode == "set":
+                    plan_exec_minutes = (
+                        quotas.planExecMinutes
+                        if quotas.planExecMinutes is not None
+                        else previous_plan_mins
+                    )
+                    max_exec_minutes = (
+                        quotas.maxExecMinutesPerMonth
+                        if quotas.maxExecMinutesPerMonth is not None
+                        else org.quotas.maxExecMinutesPerMonth
+                    )
+                    if plan_exec_minutes > 0 and max_exec_minutes != 0:
+                        logger.warning(
+                            "exec_quota_plan_minutes_overrides_monthly",
+                            oid=org.id,
+                            plan_exec_minutes=plan_exec_minutes,
+                            previous_max_exec_minutes_per_month=max_exec_minutes,
+                        )
+                        quotas.maxExecMinutesPerMonth = 0
 
                 update: dict[str, dict[str, dict[str, Any] | int]] = {
                     "$push": {
@@ -896,6 +915,14 @@ class OrgOps(BaseOrgs):
         Used when a subscription renews: the cadence-agnostic plan pool is reset
         to the full allotment and unused minutes do not roll over.
         """
+        if org.quotas.maxExecMinutesPerMonth != 0:
+            logger.warning(
+                "exec_quota_plan_minutes_overrides_monthly",
+                oid=org.id,
+                plan_exec_minutes=minutes,
+                previous_max_exec_minutes_per_month=org.quotas.maxExecMinutesPerMonth,
+            )
+
         update: dict[str, Any] = {
             "$set": {
                 "quotas.planExecMinutes": minutes,
