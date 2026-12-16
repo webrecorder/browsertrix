@@ -1,14 +1,12 @@
-import { localized, msg, str } from "@lit/localize";
+import { localized, msg } from "@lit/localize";
 import { html } from "lit";
 import { customElement } from "lit/decorators.js";
 
 import { BtrixElement } from "@/classes/BtrixElement";
 import type { GridColumn, GridItem } from "@/components/ui/data-grid/types";
+import { resetIntervalLabel } from "@/plurals/reset-interval";
 import { noData } from "@/strings/ui";
-import {
-  billingIntervalLabel,
-  executionQuotaResetInterval,
-} from "@/utils/billing";
+import { executionQuotaResetInterval } from "@/utils/billing";
 import {
   humanizeExecutionSeconds,
   humanizeSeconds,
@@ -98,19 +96,15 @@ export class UsageHistoryTable extends BtrixElement {
     }
     if (this.hasPlanTime()) {
       const reset_interval = executionQuotaResetInterval(org);
-      const billing_interval = reset_interval
-        ? billingIntervalLabel(reset_interval)
-        : null;
+      const reset_description = reset_interval
+        ? resetIntervalLabel(reset_interval)
+        : msg("Resets on renewal.");
       cols.push({
         field: Field.PlanExecutionTime,
         label: msg("Plan Execution Time"),
-        description: billing_interval
-          ? msg(
-              str`Execution time used from the plan’s pool of execution minutes, which resets ${billing_interval}.`,
-            )
-          : msg(
-              "Execution time used from the plan’s pool of execution minutes, which resets on renewal.",
-            ),
+        description: `${msg(
+          "Execution time used from the plan’s pool of execution minutes.",
+        )} ${reset_description}`,
       });
     }
     if (this.hasExtraTime()) {
