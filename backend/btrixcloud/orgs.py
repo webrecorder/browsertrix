@@ -171,10 +171,10 @@ class BaseOrgs:
             return False
 
         # plan minutes available (cadence-agnostic pool, refilled on renewal)
-        if org.quotas.planExecMinutes > 0 and org.planExecSecondsAvailable > 0:
-            return False
-
-        if monthly_quota:
+        if org.quotas.planExecMinutes > 0:
+            if org.planExecSecondsAvailable > 0:
+                return False
+        elif monthly_quota:
             monthly_exec_seconds = self.get_monthly_crawl_exec_seconds(org)
             monthly_exec_minutes = math.floor(monthly_exec_seconds / 60)
             if monthly_exec_minutes < monthly_quota:
@@ -817,6 +817,15 @@ class OrgOps(BaseOrgs):
                     )
                     quotas = OrgQuotasIn(**updated_org["quotas"])
 
+                if (
+                    mode == "set"
+                    and quotas.planExecMinutes is not None
+                    and quotas.planExecMinutes > 0
+                    and quotas.maxExecMinutesPerMonth is None
+                ):
+                    # planExecMinutes replaces deprecated monthly quota
+                    quotas.maxExecMinutesPerMonth = 0
+
                 update: dict[str, dict[str, dict[str, Any] | int]] = {
                     "$push": {
                         "quotaUpdates": OrgQuotaUpdate(
@@ -890,6 +899,7 @@ class OrgOps(BaseOrgs):
         update: dict[str, Any] = {
             "$set": {
                 "quotas.planExecMinutes": minutes,
+                "quotas.maxExecMinutesPerMonth": 0,
                 "planExecSecondsAvailable": minutes * 60,
             },
             "$push": {
@@ -1171,41 +1181,51 @@ class OrgOps(BaseOrgs):
 
         org = await self.get_org_by_id(oid)
 
-        monthly_exec_secs_used = self.get_monthly_crawl_exec_seconds(org)
+        if org.quotas.planExecMinutes > 0:
+            # planExecMinutes takes precedence over deprecated monthly quota
+            if (
+                not org.giftedExecSecondsAvailable
+                and not org.extraExecSecondsAvailable
+                and not org.planExecSecondsAvailable
+            ):
+                return
+            secs_over_quota = duration
+        else:
+            monthly_exec_secs_used = self.get_monthly_crawl_exec_seconds(org)
 
-        monthly_quota_mins = org.quotas.maxExecMinutesPerMonth or 0
-        monthly_quota_secs = monthly_quota_mins * 60
+            monthly_quota_mins = org.quotas.maxExecMinutesPerMonth or 0
+            monthly_quota_secs = monthly_quota_mins * 60
 
-        if (
-            not monthly_quota_secs
-            and not org.quotas.planExecMinutes
-            and not org.quotas.extraExecMinutes
-            and not org.quotas.giftedExecMinutes
-        ):
-            return
+            if (
+                not monthly_quota_secs
+                and not org.quotas.planExecMinutes
+                and not org.quotas.extraExecMinutes
+                and not org.quotas.giftedExecMinutes
+            ):
+                return
 
-        monthly_remaining_time = monthly_quota_secs - monthly_exec_secs_used
+            monthly_remaining_time = monthly_quota_secs - monthly_exec_secs_used
 
-        # If adding duration won't pass monthly quota, add duration and return
-        if duration <= monthly_remaining_time:
+            # If adding duration won't pass monthly quota, add duration and return
+            if duration <= monthly_remaining_time:
+                await self.orgs.find_one_and_update(
+                    {"_id": oid}, {"$inc": {f"monthlyExecSeconds.{yymm}": duration}}
+                )
+                return
+
+            # Otherwise, add execution seconds to monthlyExecSeconds up to quota
             await self.orgs.find_one_and_update(
-                {"_id": oid}, {"$inc": {f"monthlyExecSeconds.{yymm}": duration}}
+                {"_id": oid},
+                {"$inc": {f"monthlyExecSeconds.{yymm}": monthly_remaining_time}},
             )
-            return
+            if (
+                not org.giftedExecSecondsAvailable
+                and not org.extraExecSecondsAvailable
+                and not org.planExecSecondsAvailable
+            ):
+                return
 
-        # Otherwise, add execution seconds to monthlyExecSeconds up to quota
-        await self.orgs.find_one_and_update(
-            {"_id": oid},
-            {"$inc": {f"monthlyExecSeconds.{yymm}": monthly_remaining_time}},
-        )
-        if (
-            not org.giftedExecSecondsAvailable
-            and not org.extraExecSecondsAvailable
-            and not org.planExecSecondsAvailable
-        ):
-            return
-
-        secs_over_quota = duration - monthly_remaining_time
+            secs_over_quota = duration - monthly_remaining_time
 
         # If we've surpassed monthly base quota, drain the plan, gifted, and extra
         # pools (in that order) as available, tracking usage per month and
