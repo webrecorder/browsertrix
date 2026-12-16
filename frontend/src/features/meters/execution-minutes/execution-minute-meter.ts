@@ -43,10 +43,13 @@ export class ExecutionMinuteMeter extends BtrixElement {
 
     /** Plan pool size in seconds; refilled externally at renewal */
     const planQuotaSeconds = this.org.quotas.planExecMinutes * 60;
+    const usesPlanPool = this.org.quotas.planExecMinutes > 0;
 
     /** Usages in seconds */
     const usage = {
-      monthly: this.org.monthlyExecSeconds?.[currentPeriod] ?? 0,
+      monthly: usesPlanPool
+        ? 0
+        : (this.org.monthlyExecSeconds?.[currentPeriod] ?? 0),
       // The plan pool spans the whole subscription period, so derive total
       // usage from what's left rather than summing per-month records
       plan: Math.max(0, planQuotaSeconds - this.org.planExecSecondsAvailable),
