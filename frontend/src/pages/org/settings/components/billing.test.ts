@@ -15,9 +15,11 @@ import { AppStateService } from "@/utils/state";
 function makeOrg({
   billingInterval,
   quotas,
+  futureCancelDate = null,
 }: {
   billingInterval: NonNullable<OrgData["subscription"]>["billingInterval"];
   quotas: Partial<OrgData["quotas"]>;
+  futureCancelDate?: string | null;
 }): OrgData {
   return {
     ...orgMock,
@@ -30,7 +32,7 @@ function makeOrg({
       planId: "starter",
       status: SubscriptionStatus.Active,
       readOnlyOnCancel: false,
-      futureCancelDate: null,
+      futureCancelDate,
       renewalDate: "2027-06-01T00:00:00Z",
       billingInterval,
     },
@@ -88,11 +90,37 @@ describe("btrix-org-settings-billing", () => {
     await el.updateComplete;
 
     expect(el.shadowRoot!.textContent).to.include(
-      "Your plan renews every 3 months on",
+      "Your plan is billed every 3 months and renews on",
     );
     expect(el.shadowRoot!.textContent).to.include(
-      "300 minutes of execution time every 3 months",
+      "300 minutes of execution time.",
     );
+    expect(el.shadowRoot!.textContent).to.include("Resets every 3 months.");
+  });
+
+  it("shows cancellation language for a plan scheduled to cancel", async () => {
+    AppStateService.updateOrg(
+      makeOrg({
+        billingInterval: { interval: "month", count: 1 },
+        futureCancelDate: "2027-05-01T00:00:00Z",
+        quotas: {
+          maxExecMinutesPerMonth: 0,
+          planExecMinutes: 300,
+          storageQuota: 0,
+        },
+      }),
+    );
+
+    const el = await fixture<OrgSettingsBilling>(
+      html`<btrix-org-settings-billing></btrix-org-settings-billing>`,
+    );
+    await el.updateComplete;
+
+    const text = el.shadowRoot!.textContent!;
+    expect(text).to.include(
+      "Your plan is billed monthly and will be canceled on",
+    );
+    expect(text).to.not.include("renews on");
   });
 
   it("shows calendar-month reset for legacy monthly execution quotas", async () => {
@@ -113,7 +141,7 @@ describe("btrix-org-settings-billing", () => {
     await el.updateComplete;
 
     expect(el.shadowRoot!.textContent).to.include(
-      "Your plan renews annually on",
+      "Your plan is billed annually and renews on",
     );
     expect(el.shadowRoot!.textContent).to.include(
       "120 minutes of execution time per calendar month",

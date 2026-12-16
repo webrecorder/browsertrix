@@ -16,6 +16,7 @@ import {
 import { columns } from "@/layouts/columns";
 import { pluralOfConcurrentCrawls } from "@/plurals/concurrent-crawls";
 import { pluralOfPages } from "@/plurals/pages";
+import { planCancellationLabel } from "@/plurals/plan-cancellation";
 import { planRenewalLabel } from "@/plurals/plan-renewal";
 import { resetIntervalLabel } from "@/plurals/reset-interval";
 import { SubscriptionStatus, type BillingPortal } from "@/types/billing";
@@ -252,13 +253,32 @@ export class OrgSettingsBilling extends BtrixElement {
                   () => html` <sl-skeleton></sl-skeleton> `,
                 )}
                 ${when(this.org?.subscription?.renewalDate, (renewalDate) => {
+                  const subscription = this.org!.subscription!;
+
+                  if (
+                    subscription.status === SubscriptionStatus.TrialingCanceled
+                  ) {
+                    return nothing;
+                  }
+
                   const renewal_date = this.localize.date(renewalDate, {
                     dateStyle: "medium",
                   });
-                  const renewal_label = planRenewalLabel(
-                    this.org!.subscription!.billingInterval,
-                    renewal_date,
-                  );
+                  const label =
+                    isTrialing(this.org) &&
+                    renewalDate === subscription.futureCancelDate
+                      ? msg(str`Your paid plan starts on ${renewal_date}`)
+                      : subscription.futureCancelDate
+                        ? planCancellationLabel(
+                            subscription.billingInterval,
+                            this.localize.date(subscription.futureCancelDate, {
+                              dateStyle: "medium",
+                            }),
+                          )
+                        : planRenewalLabel(
+                            subscription.billingInterval,
+                            renewal_date,
+                          );
 
                   return html`
                     <div
@@ -268,12 +288,7 @@ export class OrgSettingsBilling extends BtrixElement {
                         name="arrow-repeat"
                         class="size-4 flex-shrink-0"
                       ></sl-icon>
-                      <div class="font-medium text-neutral-700">
-                        ${isTrialing(this.org) &&
-                        renewalDate === this.org?.subscription?.futureCancelDate
-                          ? msg(str`Your paid plan starts on ${renewal_date}`)
-                          : renewal_label}
-                      </div>
+                      <div class="font-medium text-neutral-700">${label}</div>
                     </div>
                   `;
                 })}
