@@ -18,10 +18,8 @@ import { pluralOfConcurrentCrawls } from "@/plurals/concurrent-crawls";
 import { pluralOfPages } from "@/plurals/pages";
 import { planCancellationLabel } from "@/plurals/plan-cancellation";
 import { planRenewalLabel } from "@/plurals/plan-renewal";
-import { resetIntervalLabel } from "@/plurals/reset-interval";
 import { SubscriptionStatus, type BillingPortal } from "@/types/billing";
 import type { Metrics, OrgData, OrgQuotas } from "@/types/org";
-import { executionQuotaResetInterval } from "@/utils/billing";
 import { humanizeExecutionSeconds } from "@/utils/executionTimeFormatter";
 import {
   completeOnboardingStep,
@@ -534,12 +532,13 @@ export class OrgSettingsBilling extends BtrixElement {
 
   private readonly renderMonthlyQuotas = (quotas: OrgQuotas) => {
     const usesPlanPool = quotas.planExecMinutes > 0;
-    const reset_interval = this.org
-      ? executionQuotaResetInterval(this.org)
-      : null;
-    const reset_description = reset_interval
-      ? resetIntervalLabel(reset_interval)
-      : msg("Resets on renewal.");
+    const subscription = this.org?.subscription;
+    const renewal_date =
+      !subscription?.futureCancelDate &&
+      subscription?.renewalDate &&
+      this.localize.date(subscription.renewalDate, {
+        dateStyle: "medium",
+      });
     const max_exec_minutes_per_month = this.localize.number(
       quotas.maxExecMinutesPerMonth,
       {
@@ -553,6 +552,7 @@ export class OrgSettingsBilling extends BtrixElement {
       unit: "minute",
       unitDisplay: "long",
     });
+    const planExecTime = msg(str`${plan_exec_minutes} of execution time.`);
     const pages_per_crawl =
       (quotas.maxPagesPerCrawl && pluralOfPages(quotas.maxPagesPerCrawl)) ||
       msg("Unlimited pages");
@@ -565,8 +565,15 @@ export class OrgSettingsBilling extends BtrixElement {
       <ul class="leading-relaxed text-neutral-700">
         <li>
           ${usesPlanPool
-            ? html`${msg(str`${plan_exec_minutes} of execution time.`)}
-              ${reset_description}`
+            ? subscription?.futureCancelDate
+              ? planExecTime
+              : renewal_date
+                ? msg(
+                    str`${plan_exec_minutes} of execution time. Resets on ${renewal_date}.`,
+                  )
+                : msg(
+                    str`${plan_exec_minutes} of execution time. Resets on renewal.`,
+                  )
             : hasExecutionMinuteQuota(this.org)
               ? msg(
                   str`${max_exec_minutes_per_month} of execution time per calendar month`,

@@ -72,7 +72,7 @@ describe("btrix-org-settings-billing", () => {
     restore();
   });
 
-  it("shows the billing interval and billing-cycle plan reset", async () => {
+  it("shows the billing interval and plan reset date", async () => {
     AppStateService.updateOrg(
       makeOrg({
         billingInterval: { interval: "month", count: 3 },
@@ -93,9 +93,8 @@ describe("btrix-org-settings-billing", () => {
       "Your plan is billed every 3 months and renews on",
     );
     expect(el.shadowRoot!.textContent).to.include(
-      "300 minutes of execution time.",
+      "300 minutes of execution time. Resets on",
     );
-    expect(el.shadowRoot!.textContent).to.include("Resets every 3 months.");
   });
 
   it("shows cancellation language for a plan scheduled to cancel", async () => {
@@ -120,7 +119,9 @@ describe("btrix-org-settings-billing", () => {
     expect(text).to.include(
       "Your plan is billed monthly and will be canceled on",
     );
+    expect(text).to.include("300 minutes of execution time.");
     expect(text).to.not.include("renews on");
+    expect(text).to.not.include("Resets");
   });
 
   it("shows calendar-month reset for legacy monthly execution quotas", async () => {
