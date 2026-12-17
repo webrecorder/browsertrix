@@ -288,6 +288,7 @@ class CrawlManager(K8sAPI):
             job_id,
             job_type=BgJobType.UPDATE_COLL_STATS.value,
             oid=oid,
+            high_priority=True,
             collection_id=collection_id,
         )
 
@@ -307,6 +308,7 @@ class CrawlManager(K8sAPI):
             job_id,
             job_type=BgJobType.POSTPROCESS_UPLOAD.value,
             oid=oid,
+            high_priority=True,
             crawl_type="upload",
             crawl_id=crawl_id,
         )
@@ -316,6 +318,7 @@ class CrawlManager(K8sAPI):
         job_id: str,
         job_type: str,
         oid: str | None = None,
+        high_priority: bool = False,
         **kwargs,
     ) -> str:
         """run background job with access to ops classes"""
@@ -326,6 +329,7 @@ class CrawlManager(K8sAPI):
             "backend_image": os.environ.get("BACKEND_IMAGE", ""),
             "pull_policy": os.environ.get("BACKEND_IMAGE_PULL_POLICY", ""),
             "larger_resources": True,
+            "priority_class_name": "bg-job-high-pri" if high_priority else "bg-job",
             **kwargs,
         }
         if oid:
