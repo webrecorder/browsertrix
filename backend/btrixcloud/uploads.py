@@ -820,7 +820,6 @@ def init_uploads_api(app, user_dep: Callable[[str], AsyncGenerator[User, None]],
         org: Organization = Depends(org_crawl_dep),
         user: User = Depends(user_dep),
     ) -> dict[str, Any]:
-        # refuse a known-too-large upload now rather than after hours of sending
         content_length = request.headers.get("content-length", "")
         if content_length.isdigit() and int(content_length) > get_max_upload_size(
             MIN_UPLOAD_PART_SIZE

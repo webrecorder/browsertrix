@@ -86,7 +86,7 @@ def replaced_upload_id(
 
 
 def test_upload_stream_too_large(admin_auth_headers, default_org_id):
-    """an upload larger than the multipart limit is refused before any data is read"""
+    """an upload larger than the multipart limit is refused"""
     r = requests.put(
         f"{API_PREFIX}/orgs/{default_org_id}/uploads/stream?filename=big.wacz",
         headers={**admin_auth_headers, "Content-Length": str(800 * 10**9)},

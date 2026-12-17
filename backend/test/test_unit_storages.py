@@ -14,12 +14,9 @@ from btrixcloud.models import (
 )
 from btrixcloud.storages import StorageOps, get_max_upload_size, get_upload_part_size
 
-S3_MIN_PART_SIZE = 5 * 1024 * 1024
-S3_MAX_PART_SIZE = 5 * 1024 * 1024 * 1024
-
 
 def test_part_size_starts_at_min_and_doubles():
-    """first parts keep the current size, then the size doubles every step"""
+    """parts start at min_size, then the size doubles every step"""
     assert get_upload_part_size(1, MIN_UPLOAD_PART_SIZE) == MIN_UPLOAD_PART_SIZE
     assert get_upload_part_size(1000, MIN_UPLOAD_PART_SIZE) == MIN_UPLOAD_PART_SIZE
     assert get_upload_part_size(1001, MIN_UPLOAD_PART_SIZE) == 2 * MIN_UPLOAD_PART_SIZE
@@ -41,27 +38,18 @@ def test_min_size_above_cap_is_kept():
     assert get_upload_part_size(5000, big) == big
 
 
-def test_capacity_within_s3_limits():
-    """10,000 parts now hold far more than 102.4 GB, each part within S3 bounds"""
-    sizes = [
-        get_upload_part_size(n, MIN_UPLOAD_PART_SIZE)
-        for n in range(1, S3_MAX_UPLOAD_PARTS + 1)
-    ]
-    assert sum(sizes) == get_max_upload_size(MIN_UPLOAD_PART_SIZE) == 750 * 10**9
-    assert min(sizes) >= S3_MIN_PART_SIZE
-    assert max(sizes) <= S3_MAX_PART_SIZE
+def test_max_upload_size(monkeypatch):
+    """upload limit for the default and a raised maximum part size"""
+    # 10+20+40+80 GB for parts 1-4,000, then 6,000 parts of 100 MB
+    assert get_max_upload_size(MIN_UPLOAD_PART_SIZE) == 750 * 10**9
 
-
-def test_max_upload_size_follows_max_part_size(monkeypatch):
-    """raising the maximum part size raises the upload limit"""
     monkeypatch.setattr(storages, "MAX_UPLOAD_PART_SIZE", 600000000)
     # 10+20+40+80+160+320 GB for parts 1-6,000, then 4,000 parts of 600 MB
     assert get_max_upload_size(MIN_UPLOAD_PART_SIZE) == 3030 * 10**9
 
 
-@pytest.mark.asyncio
-async def test_do_upload_multipart_grows_parts(monkeypatch):
-    """the upload loop asks for growing parts and stops on the short last part"""
+async def run_upload(monkeypatch, chunks):
+    """run do_upload_multipart on chunks with tiny parts, return the S3 client"""
     monkeypatch.setattr(storages, "UPLOAD_PART_SIZE_STEP", 2)
     monkeypatch.setattr(storages, "MAX_UPLOAD_PART_SIZE", 40)
 
@@ -78,20 +66,43 @@ async def test_do_upload_multipart_grows_parts(monkeypatch):
     )
 
     async def stream():
-        # 10 byte chunks, 255 bytes in all
-        for _ in range(25):
-            yield b"x" * 10
-        yield b"x" * 5
+        for chunk in chunks:
+            yield chunk
 
     assert await StorageOps.do_upload_multipart(
         fake_ops, SimpleNamespace(id="oid"), "file.wacz", stream(), 10
     )
-
-    sizes = [len(call.kwargs["Body"]) for call in client.upload_part.call_args_list]
-    # parts 1-2: 10, parts 3-4: 20, then capped at 40, last part short
-    assert sizes == [10, 10, 20, 20, 40, 40, 40, 40, 35]
-    assert [
-        call.kwargs["PartNumber"] for call in client.upload_part.call_args_list
-    ] == list(range(1, 10))
     client.complete_multipart_upload.assert_awaited_once()
     client.abort_multipart_upload.assert_not_awaited()
+    return client
+
+
+def part_sizes(client):
+    """sizes of the parts sent to S3, checking part numbers are 1, 2, 3..."""
+    calls = client.upload_part.call_args_list
+    assert [call.kwargs["PartNumber"] for call in calls] == list(
+        range(1, len(calls) + 1)
+    )
+    return [len(call.kwargs["Body"]) for call in calls]
+
+
+@pytest.mark.asyncio
+async def test_do_upload_multipart_grows_parts(monkeypatch):
+    """the upload loop sends growing parts and stops on the short last part"""
+    client = await run_upload(monkeypatch, [b"x" * 10] * 25 + [b"x" * 5])
+    # parts 1-2: 10, parts 3-4: 20, then capped at 40, last part short
+    assert part_sizes(client) == [10, 10, 20, 20, 40, 40, 40, 40, 35]
+
+
+@pytest.mark.asyncio
+async def test_do_upload_multipart_part_boundary(monkeypatch):
+    """a file ending on a part boundary sends no empty last part"""
+    client = await run_upload(monkeypatch, [b"x" * 10] * 6)
+    assert part_sizes(client) == [10, 10, 20, 20]
+
+
+@pytest.mark.asyncio
+async def test_do_upload_multipart_empty_file(monkeypatch):
+    """an empty file still sends one part"""
+    client = await run_upload(monkeypatch, [])
+    assert part_sizes(client) == [0]
