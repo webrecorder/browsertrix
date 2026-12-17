@@ -20,6 +20,7 @@ export const schema = z.object({
   cancel_date: z.coerce.date(),
   survey_url: z.string().optional(),
   support_email: z.email().optional(),
+  reason: z.email().optional()
 });
 
 export type SubscriptionCancelEmailProps = z.infer<typeof schema>;
@@ -31,14 +32,23 @@ export const SubscriptionCancelEmail = ({
   cancel_date,
   survey_url,
   support_email,
+  reason
 }: SubscriptionCancelEmailProps) => {
   const date = formatDate(cancel_date);
   const daysLeft = differenceInDays(new Date(cancel_date));
   const relativeParts = formatRelativeDateToParts(daysLeft, "days");
+  const isPaymentFailed = reason === "payment_failed";
   return (
     <Template
-      preview={"You’ve cancelled your Browsertrix subscription"}
+      preview={isPaymentFailed ? "Your Browsertrix subscription is at risk of cancellation due to payment failure" : "You’ve cancelled your Browsertrix subscription"}
       title={
+        isPaymentFailed ?
+        <>
+          Your subscription is now past due. If the payment failure is not resolved, your <strong className="text-stone-900">Browsertrix</strong>{" "}
+          subscription will
+          <br /> end on <strong className="text-stone-900">{date}</strong>
+        </>
+        :
         <>
           Your <strong className="text-stone-900">Browsertrix</strong>{" "}
           subscription will
@@ -78,7 +88,8 @@ export const SubscriptionCancelEmail = ({
       <Text className="text-base text-stone-700">Hello {user_name},</Text>
 
       <Text className="text-base text-stone-700">
-        This is confirming that you’ve cancelled your Browsertrix subscription
+        {isPaymentFailed ? "This message is to warn of a payment failure " : 
+        "This is confirming that you’ve cancelled your Browsertrix subscription " }
         for your “<strong className="text-stone-900">{org_name}</strong>”
         organization. Your subscription ends{" "}
         {relativeParts.map((part, index) =>
@@ -108,7 +119,7 @@ export const SubscriptionCancelEmail = ({
 
       <Text className="text-base text-stone-700">
         You can continue to use Browsertrix and download your data before this
-        date. If you change your mind, you can resubscribe in your{" "}
+        date. {isPaymentFailed ? "If you would like to continue using Browsertrix, please check the payment settings " : "If you change your mind, you can resubscribe " } in your{" "}
         <Link
           className="text-cyan-600 font-bold"
           href={`${org_url}/settings/billing`}

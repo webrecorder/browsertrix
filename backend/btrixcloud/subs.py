@@ -42,6 +42,7 @@ from .models import (
     SubscriptionPortalUrlResponse,
     SubscriptionRefill,
     SubscriptionRefillOut,
+    SubscriptionStatus,
     SubscriptionTrialEndReminder,
     SubscriptionUpdate,
     SubscriptionUpdateOut,
@@ -158,7 +159,14 @@ class SubOps:
             )
 
         if update.futureCancelDate and self.should_send_cancel_email(org, update):
-            run_async_task(self.send_cancel_emails(update.futureCancelDate, org))
+            reason = (
+                "payment_failed"
+                if update.status == SubscriptionStatus.PAUSED_PAYMENT_FAILED
+                else ""
+            )
+            run_async_task(
+                self.send_cancel_emails(update.futureCancelDate, org, reason)
+            )
 
         return {"updated": True}
 
@@ -178,15 +186,24 @@ class SubOps:
         if update.status == "trialing_canceled":
             return True
 
+        # if failed payment and not readOnly on cancel, send cancellation e-mail
+        if (
+            update.status == SubscriptionStatus.PAUSED_PAYMENT_FAILED
+            and not org.subscription.readOnlyOnCancel
+        ):
+            return True
+
         return False
 
-    async def send_cancel_emails(self, cancel_date: datetime, org: Organization):
+    async def send_cancel_emails(
+        self, cancel_date: datetime, org: Organization, reason=""
+    ):
         """Asynchronously send cancellation emails to all org admins"""
         users = await self.org_ops.get_users_for_org(org, UserRole.OWNER)
         await asyncio.gather(
             *[
                 self.user_manager.email.send_subscription_will_be_canceled(
-                    cancel_date, user.name, user.email, org
+                    cancel_date, user.name, user.email, org, reason
                 )
                 for user in users
             ]
