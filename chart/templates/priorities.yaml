@@ -33,7 +33,7 @@ metadata:
   name: bg-job-high-pri
 value: -5
 globalDefault: false
-description: "Priority for user-triggered background job"
+description: "Priority for high priority user-triggered background jobs"
 
 # Lower Priority for Background Jobs
 ---
@@ -43,7 +43,7 @@ metadata:
   name: bg-job
 value: -1000
 globalDefault: false
-description: "Priority for system-triggered lower priority background jobs"
+description: "Priority for background jobs"
 
 # Higher Priorities for Indexing
 ---
