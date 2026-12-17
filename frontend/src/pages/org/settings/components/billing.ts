@@ -297,7 +297,7 @@ export class OrgSettingsBilling extends BtrixElement {
                 </h5>
                 ${when(
                   this.org,
-                  (org) => this.renderMonthlyQuotas(org.quotas),
+                  (org) => this.renderPlanQuotas(org.quotas),
                   () =>
                     html` <sl-skeleton class="mb-2"></sl-skeleton>
                       <sl-skeleton class="mb-2"></sl-skeleton>
@@ -530,7 +530,7 @@ export class OrgSettingsBilling extends BtrixElement {
       : nothing}`;
   };
 
-  private readonly renderMonthlyQuotas = (quotas: OrgQuotas) => {
+  private readonly renderPlanQuotas = (quotas: OrgQuotas) => {
     const usesPlanPool = quotas.planExecMinutes > 0;
     const subscription = this.org?.subscription;
     const isTrial = isTrialing(this.org);
