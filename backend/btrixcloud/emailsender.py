@@ -280,6 +280,7 @@ class EmailSender:
         user_name: str,
         receiver_email: str,
         org: Organization,
+        reason: str,
         headers=None,
     ):
         """Send email indicating subscription is cancelled and all org data will be deleted"""
@@ -296,6 +297,7 @@ class EmailSender:
             cancel_date=cancel_date.isoformat(),
             support_email=self.support_email,
             survey_url=self.survey_url,
+            reason=reason,
         )
 
     async def send_subscription_trial_ending_soon(
