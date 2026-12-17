@@ -100,6 +100,24 @@ def test_monthly_quotas():
     assert orgs.exec_mins_quota_reached(org) == True
 
 
+def test_plan_exec_minutes_supersedes_monthly_quota():
+    # plan pool available
+    org = get_org(
+        OrgQuotas(maxExecMinutesPerMonth=10, planExecMinutes=5),
+        monthly=0,
+        planExecSecondsAvailable=1,
+    )
+    assert orgs.exec_mins_quota_reached(org) == False
+
+    # plan pool exhausted
+    org = get_org(
+        OrgQuotas(maxExecMinutesPerMonth=10, planExecMinutes=5),
+        monthly=0,
+        planExecSecondsAvailable=0,
+    )
+    assert orgs.exec_mins_quota_reached(org) == True
+
+
 def test_monthly_and_extra():
     # quota not reached - monthly reached, but not extra
     org = get_org(
