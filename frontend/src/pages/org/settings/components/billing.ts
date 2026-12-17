@@ -533,10 +533,14 @@ export class OrgSettingsBilling extends BtrixElement {
   private readonly renderMonthlyQuotas = (quotas: OrgQuotas) => {
     const usesPlanPool = quotas.planExecMinutes > 0;
     const subscription = this.org?.subscription;
-    const renewal_date =
-      !subscription?.futureCancelDate &&
-      subscription?.renewalDate &&
-      this.localize.date(subscription.renewalDate, {
+    const isTrial = isTrialing(this.org);
+    const isCanceling = Boolean(subscription?.futureCancelDate) && !isTrial;
+    const resetDate = isTrial
+      ? (subscription?.futureCancelDate ?? subscription?.renewalDate)
+      : subscription?.renewalDate;
+    const reset_date =
+      resetDate &&
+      this.localize.date(resetDate, {
         dateStyle: "medium",
       });
     const max_exec_minutes_per_month = this.localize.number(
@@ -552,7 +556,7 @@ export class OrgSettingsBilling extends BtrixElement {
       unit: "minute",
       unitDisplay: "long",
     });
-    const planExecTime = msg(str`${plan_exec_minutes} of execution time.`);
+    const planExecTime = msg(str`${plan_exec_minutes} of execution time`);
     const pages_per_crawl =
       (quotas.maxPagesPerCrawl && pluralOfPages(quotas.maxPagesPerCrawl)) ||
       msg("Unlimited pages");
@@ -565,14 +569,14 @@ export class OrgSettingsBilling extends BtrixElement {
       <ul class="leading-relaxed text-neutral-700">
         <li>
           ${usesPlanPool
-            ? subscription?.futureCancelDate
+            ? isCanceling
               ? planExecTime
-              : renewal_date
+              : reset_date
                 ? msg(
-                    str`${plan_exec_minutes} of execution time. Resets on ${renewal_date}.`,
+                    str`${plan_exec_minutes} of execution time – resets on ${reset_date}`,
                   )
                 : msg(
-                    str`${plan_exec_minutes} of execution time. Resets on renewal.`,
+                    str`${plan_exec_minutes} of execution time – resets on renewal`,
                   )
             : hasExecutionMinuteQuota(this.org)
               ? msg(

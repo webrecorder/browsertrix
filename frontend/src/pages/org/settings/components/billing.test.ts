@@ -16,10 +16,12 @@ function makeOrg({
   billingInterval,
   quotas,
   futureCancelDate = null,
+  status = SubscriptionStatus.Active,
 }: {
   billingInterval: NonNullable<OrgData["subscription"]>["billingInterval"];
   quotas: Partial<OrgData["quotas"]>;
   futureCancelDate?: string | null;
+  status?: SubscriptionStatus;
 }): OrgData {
   return {
     ...orgMock,
@@ -30,7 +32,7 @@ function makeOrg({
     subscription: {
       subId: "storybook-subscription-id",
       planId: "starter",
-      status: SubscriptionStatus.Active,
+      status,
       readOnlyOnCancel: false,
       futureCancelDate,
       renewalDate: "2027-06-01T00:00:00Z",
@@ -93,7 +95,7 @@ describe("btrix-org-settings-billing", () => {
       "Your plan is billed every 3 months and renews on",
     );
     expect(el.shadowRoot!.textContent).to.include(
-      "300 minutes of execution time. Resets on",
+      "300 minutes of execution time – resets on",
     );
   });
 
@@ -119,9 +121,34 @@ describe("btrix-org-settings-billing", () => {
     expect(text).to.include(
       "Your plan is billed monthly and will be canceled on",
     );
-    expect(text).to.include("300 minutes of execution time.");
+    expect(text).to.include("300 minutes of execution time");
+    expect(text).to.not.include("300 minutes of execution time.");
     expect(text).to.not.include("renews on");
     expect(text).to.not.include("Resets");
+  });
+
+  it("shows a reset on the trial end date", async () => {
+    AppStateService.updateOrg(
+      makeOrg({
+        billingInterval: { interval: "month", count: 1 },
+        futureCancelDate: "2027-05-01T00:00:00Z",
+        status: SubscriptionStatus.Trialing,
+        quotas: {
+          maxExecMinutesPerMonth: 0,
+          planExecMinutes: 300,
+          storageQuota: 0,
+        },
+      }),
+    );
+
+    const el = await fixture<OrgSettingsBilling>(
+      html`<btrix-org-settings-billing></btrix-org-settings-billing>`,
+    );
+    await el.updateComplete;
+
+    expect(el.shadowRoot!.textContent).to.include(
+      "300 minutes of execution time – resets on May 1, 2027",
+    );
   });
 
   it("shows calendar-month reset for legacy monthly execution quotas", async () => {
