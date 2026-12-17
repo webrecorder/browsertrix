@@ -7,6 +7,7 @@ from .conftest import API_PREFIX
 
 new_subs_oid = None
 new_subs_oid_2 = None
+refill_test_oid = None
 
 new_user_invite_token = None
 existing_user_invite_token = None
@@ -38,6 +39,22 @@ def test_create_sub_org_invalid_auth(crawler_auth_headers):
     assert r.status_code == 403
 
 
+def test_create_sub_org_invalid_billing_interval(admin_auth_headers):
+    r = requests.post(
+        f"{API_PREFIX}/subscriptions/create",
+        headers=admin_auth_headers,
+        json={
+            "subId": "invalid-interval",
+            "status": "active",
+            "planId": "basic",
+            "firstAdminInviteEmail": invite_email,
+            "billingInterval": {"interval": "month", "count": 0},
+        },
+    )
+
+    assert r.status_code == 422
+
+
 def test_create_sub_org_and_invite_new_user(admin_auth_headers):
     r = requests.post(
         f"{API_PREFIX}/subscriptions/create",
@@ -47,6 +64,7 @@ def test_create_sub_org_and_invite_new_user(admin_auth_headers):
             "status": "active",
             "planId": "basic",
             "firstAdminInviteEmail": invite_email,
+            "billingInterval": {"interval": "month"},
             "quotas": {
                 "maxPagesPerCrawl": 100,
                 "maxConcurrentCrawls": 1,
@@ -93,6 +111,7 @@ def test_validate_new_org_with_quotas_and_name_is_uid(admin_auth_headers):
         "maxConcurrentCrawls": 1,
         "storageQuota": 1000000,
         "maxExecMinutesPerMonth": 1000,
+        "planExecMinutes": 0,
         "extraExecMinutes": 0,
         "giftedExecMinutes": 0,
     }
@@ -100,7 +119,9 @@ def test_validate_new_org_with_quotas_and_name_is_uid(admin_auth_headers):
         "subId": "123",
         "status": "active",
         "planId": "basic",
+        "billingInterval": {"interval": "month", "count": 1},
         "futureCancelDate": None,
+        "renewalDate": None,
         "readOnlyOnCancel": False,
     }
 
@@ -132,6 +153,7 @@ def test_validate_new_org_with_quotas_and_update_name(admin_auth_headers):
         "maxConcurrentCrawls": 1,
         "storageQuota": 1000000,
         "maxExecMinutesPerMonth": 1000,
+        "planExecMinutes": 0,
         "extraExecMinutes": 0,
         "giftedExecMinutes": 0,
     }
@@ -156,6 +178,7 @@ def test_create_sub_org_and_invite_existing_user_dupe_sub(admin_auth_headers):
             "status": "active",
             "planId": "basic",
             "firstAdminInviteEmail": invite_email,
+            "billingInterval": {"interval": "month"},
             "quotas": {
                 "maxPagesPerCrawl": 100,
                 "maxConcurrentCrawls": 1,
@@ -178,6 +201,7 @@ def test_create_sub_org_and_invite_existing_user(admin_auth_headers):
             "status": "active",
             "planId": "basic",
             "firstAdminInviteEmail": invite_email,
+            "billingInterval": {"interval": "month"},
             "quotas": {
                 "maxPagesPerCrawl": 100,
                 "maxConcurrentCrawls": 1,
@@ -250,6 +274,7 @@ def test_login_existing_user_for_invite():
         "maxConcurrentCrawls": 1,
         "storageQuota": 1000000,
         "maxExecMinutesPerMonth": 1000,
+        "planExecMinutes": 0,
         "extraExecMinutes": 0,
         "giftedExecMinutes": 0,
     }
@@ -264,6 +289,7 @@ def test_update_sub(admin_auth_headers):
             "subId": "123",
             "status": "paused_payment_failed",
             "planId": "basic",
+            "billingInterval": {"interval": "month"},
             "futureCancelDate": "2028-12-26T01:02:03Z",
         },
     )
@@ -281,7 +307,9 @@ def test_update_sub(admin_auth_headers):
         "subId": "123",
         "status": "paused_payment_failed",
         "planId": "basic",
+        "billingInterval": {"interval": "month", "count": 1},
         "futureCancelDate": "2028-12-26T01:02:03Z",
+        "renewalDate": None,
         "readOnlyOnCancel": False,
     }
 
@@ -297,7 +325,9 @@ def test_update_sub_2(admin_auth_headers):
             "subId": "123",
             "status": "active",
             "planId": "basic2",
+            "billingInterval": {"interval": "month"},
             "futureCancelDate": None,
+            "renewalDate": None,
             # not updateable here, only by superadmin
             "readOnlyOnCancel": True,
             "quotas": {
@@ -320,7 +350,9 @@ def test_update_sub_2(admin_auth_headers):
         "subId": "123",
         "status": "active",
         "planId": "basic2",
+        "billingInterval": {"interval": "month", "count": 1},
         "futureCancelDate": None,
+        "renewalDate": None,
         "readOnlyOnCancel": False,
     }
 
@@ -451,6 +483,7 @@ def test_import_sub_invalid_org(admin_auth_headers):
             "subId": "345",
             "planId": "basic",
             "status": "active",
+            "billingInterval": {"interval": "month"},
             "oid": str(uuid4()),
         },
     )
@@ -459,6 +492,7 @@ def test_import_sub_invalid_org(admin_auth_headers):
 
 
 def test_import_sub_existing_org(admin_auth_headers, non_default_org_id):
+    future_cancel_date = "2027-09-01T00:00:00Z"
     r = requests.post(
         f"{API_PREFIX}/subscriptions/import",
         headers=admin_auth_headers,
@@ -466,6 +500,8 @@ def test_import_sub_existing_org(admin_auth_headers, non_default_org_id):
             "subId": "345",
             "planId": "basic",
             "status": "active",
+            "billingInterval": {"interval": "month"},
+            "futureCancelDate": future_cancel_date,
             "oid": non_default_org_id,
         },
     )
@@ -481,7 +517,9 @@ def test_import_sub_existing_org(admin_auth_headers, non_default_org_id):
         "subId": "345",
         "status": "active",
         "planId": "basic",
-        "futureCancelDate": None,
+        "billingInterval": {"interval": "month", "count": 1},
+        "futureCancelDate": future_cancel_date,
+        "renewalDate": None,
         "readOnlyOnCancel": False,
     }
 
@@ -507,11 +545,15 @@ def test_subscription_events_log(admin_auth_headers, non_default_org_id):
             "status": "active",
             "planId": "basic",
             "firstAdminInviteEmail": "test-user@example.com",
+            "billingInterval": {"interval": "month", "count": 1},
+            "futureCancelDate": None,
+            "renewalDate": None,
             "quotas": {
                 "maxConcurrentCrawls": 1,
                 "maxPagesPerCrawl": 100,
                 "storageQuota": 1000000,
                 "maxExecMinutesPerMonth": 1000,
+                "planExecMinutes": 0,
                 "extraExecMinutes": 0,
                 "giftedExecMinutes": 0,
             },
@@ -523,11 +565,15 @@ def test_subscription_events_log(admin_auth_headers, non_default_org_id):
             "status": "active",
             "planId": "basic",
             "firstAdminInviteEmail": "test-user@example.com",
+            "billingInterval": {"interval": "month", "count": 1},
+            "futureCancelDate": None,
+            "renewalDate": None,
             "quotas": {
                 "maxConcurrentCrawls": 1,
                 "maxPagesPerCrawl": 100,
                 "storageQuota": 1000000,
                 "maxExecMinutesPerMonth": 1000,
+                "planExecMinutes": 0,
                 "extraExecMinutes": 0,
                 "giftedExecMinutes": 0,
             },
@@ -538,7 +584,10 @@ def test_subscription_events_log(admin_auth_headers, non_default_org_id):
             "oid": new_subs_oid,
             "status": "paused_payment_failed",
             "planId": "basic",
+            "billingInterval": {"interval": "month", "count": 1},
+            "firstAdminInviteEmail": None,
             "futureCancelDate": "2028-12-26T01:02:03Z",
+            "renewalDate": None,
             "quotas": None,
         },
         {
@@ -547,10 +596,14 @@ def test_subscription_events_log(admin_auth_headers, non_default_org_id):
             "oid": new_subs_oid,
             "status": "active",
             "planId": "basic2",
+            "billingInterval": {"interval": "month", "count": 1},
+            "firstAdminInviteEmail": None,
             "futureCancelDate": None,
+            "renewalDate": None,
             "quotas": {
                 "maxPagesPerCrawl": 50,
                 "storageQuota": 500000,
+                "planExecMinutes": None,
                 "extraExecMinutes": None,
                 "giftedExecMinutes": None,
                 "maxConcurrentCrawls": None,
@@ -565,6 +618,9 @@ def test_subscription_events_log(admin_auth_headers, non_default_org_id):
             "oid": non_default_org_id,
             "status": "active",
             "planId": "basic",
+            "billingInterval": {"interval": "month", "count": 1},
+            "futureCancelDate": "2027-09-01T00:00:00Z",
+            "renewalDate": None,
         },
     ]
 
@@ -591,11 +647,15 @@ def test_subscription_events_log_filter_sub_id(admin_auth_headers):
             "status": "active",
             "planId": "basic",
             "firstAdminInviteEmail": "test-user@example.com",
+            "billingInterval": {"interval": "month", "count": 1},
+            "futureCancelDate": None,
+            "renewalDate": None,
             "quotas": {
                 "maxConcurrentCrawls": 1,
                 "maxPagesPerCrawl": 100,
                 "storageQuota": 1000000,
                 "maxExecMinutesPerMonth": 1000,
+                "planExecMinutes": 0,
                 "extraExecMinutes": 0,
                 "giftedExecMinutes": 0,
             },
@@ -606,7 +666,10 @@ def test_subscription_events_log_filter_sub_id(admin_auth_headers):
             "oid": new_subs_oid,
             "status": "paused_payment_failed",
             "planId": "basic",
+            "billingInterval": {"interval": "month", "count": 1},
+            "firstAdminInviteEmail": None,
             "futureCancelDate": "2028-12-26T01:02:03Z",
+            "renewalDate": None,
             "quotas": None,
         },
         {
@@ -615,10 +678,14 @@ def test_subscription_events_log_filter_sub_id(admin_auth_headers):
             "oid": new_subs_oid,
             "status": "active",
             "planId": "basic2",
+            "billingInterval": {"interval": "month", "count": 1},
+            "firstAdminInviteEmail": None,
             "futureCancelDate": None,
+            "renewalDate": None,
             "quotas": {
                 "maxPagesPerCrawl": 50,
                 "storageQuota": 500000,
+                "planExecMinutes": None,
                 "extraExecMinutes": None,
                 "giftedExecMinutes": None,
                 "maxConcurrentCrawls": None,
@@ -652,11 +719,15 @@ def test_subscription_events_log_filter_oid(admin_auth_headers):
             "status": "active",
             "planId": "basic",
             "firstAdminInviteEmail": "test-user@example.com",
+            "billingInterval": {"interval": "month", "count": 1},
+            "futureCancelDate": None,
+            "renewalDate": None,
             "quotas": {
                 "maxConcurrentCrawls": 1,
                 "maxPagesPerCrawl": 100,
                 "storageQuota": 1000000,
                 "maxExecMinutesPerMonth": 1000,
+                "planExecMinutes": 0,
                 "extraExecMinutes": 0,
                 "giftedExecMinutes": 0,
             },
@@ -667,7 +738,10 @@ def test_subscription_events_log_filter_oid(admin_auth_headers):
             "oid": new_subs_oid,
             "status": "paused_payment_failed",
             "planId": "basic",
+            "billingInterval": {"interval": "month", "count": 1},
+            "firstAdminInviteEmail": None,
             "futureCancelDate": "2028-12-26T01:02:03Z",
+            "renewalDate": None,
             "quotas": None,
         },
         {
@@ -676,10 +750,14 @@ def test_subscription_events_log_filter_oid(admin_auth_headers):
             "oid": new_subs_oid,
             "status": "active",
             "planId": "basic2",
+            "billingInterval": {"interval": "month", "count": 1},
+            "firstAdminInviteEmail": None,
             "futureCancelDate": None,
+            "renewalDate": None,
             "quotas": {
                 "maxPagesPerCrawl": 50,
                 "storageQuota": 500000,
+                "planExecMinutes": None,
                 "extraExecMinutes": None,
                 "giftedExecMinutes": None,
                 "maxConcurrentCrawls": None,
@@ -711,10 +789,14 @@ def test_subscription_events_log_filter_plan_id(admin_auth_headers):
             "oid": new_subs_oid,
             "status": "active",
             "planId": "basic2",
+            "billingInterval": {"interval": "month", "count": 1},
+            "firstAdminInviteEmail": None,
             "futureCancelDate": None,
+            "renewalDate": None,
             "quotas": {
                 "maxPagesPerCrawl": 50,
                 "storageQuota": 500000,
+                "planExecMinutes": None,
                 "extraExecMinutes": None,
                 "giftedExecMinutes": None,
                 "maxConcurrentCrawls": None,
@@ -747,11 +829,15 @@ def test_subscription_events_log_filter_status(admin_auth_headers):
             "status": "active",
             "planId": "basic",
             "firstAdminInviteEmail": "test-user@example.com",
+            "billingInterval": {"interval": "month", "count": 1},
+            "futureCancelDate": None,
+            "renewalDate": None,
             "quotas": {
                 "maxConcurrentCrawls": 1,
                 "maxPagesPerCrawl": 100,
                 "storageQuota": 1000000,
                 "maxExecMinutesPerMonth": 1000,
+                "planExecMinutes": 0,
                 "extraExecMinutes": 0,
                 "giftedExecMinutes": 0,
             },
@@ -762,10 +848,14 @@ def test_subscription_events_log_filter_status(admin_auth_headers):
             "oid": new_subs_oid,
             "status": "active",
             "planId": "basic2",
+            "billingInterval": {"interval": "month", "count": 1},
+            "firstAdminInviteEmail": None,
             "futureCancelDate": None,
+            "renewalDate": None,
             "quotas": {
                 "maxPagesPerCrawl": 50,
                 "storageQuota": 500000,
+                "planExecMinutes": None,
                 "extraExecMinutes": None,
                 "giftedExecMinutes": None,
                 "maxConcurrentCrawls": None,
@@ -936,7 +1026,7 @@ def test_subscription_events_log_filter_sort(admin_auth_headers):
     for event in events:
         cancel_date = event.get("futureCancelDate")
         if cancel_date and last_date:
-            assert last_id <= cancel_date
+            assert last_date <= cancel_date
         if cancel_date:
             last_date = cancel_date
 
@@ -953,7 +1043,7 @@ def test_subscription_events_log_filter_sort(admin_auth_headers):
     for event in events:
         cancel_date = event.get("futureCancelDate")
         if cancel_date and last_date:
-            assert last_id >= cancel_date
+            assert last_date >= cancel_date
         if cancel_date:
             last_date = cancel_date
 
@@ -1005,8 +1095,114 @@ def test_subscription_add_minutes(admin_auth_headers):
     assert last_update["update"] == {
         "maxPagesPerCrawl": 100,
         "storageQuota": 1000000,
+        "planExecMinutes": 0,
         "extraExecMinutes": 75,  # only this value updated from previous
         "giftedExecMinutes": 0,
         "maxConcurrentCrawls": 1,
         "maxExecMinutesPerMonth": 1000,
     }
+
+
+def test_create_sub_with_renewal_date(admin_auth_headers):
+    """Creating a subscription with renewalDate persists it on the org."""
+    renewal_date = "2027-06-01T00:00:00Z"
+    future_cancel_date = "2027-05-01T00:00:00Z"
+    r = requests.post(
+        f"{API_PREFIX}/subscriptions/create",
+        headers=admin_auth_headers,
+        json={
+            "subId": "refill-test-1",
+            "status": "active",
+            "planId": "basic",
+            "firstAdminInviteEmail": "refill-test@example.com",
+            "billingInterval": {"interval": "month"},
+            "renewalDate": renewal_date,
+            "futureCancelDate": future_cancel_date,
+            "quotas": {
+                "maxPagesPerCrawl": 100,
+                "maxConcurrentCrawls": 1,
+                "storageQuota": 10000000,
+                "planExecMinutes": 300,
+            },
+        },
+    )
+
+    assert r.status_code == 200
+    data = r.json()
+    assert data["added"]
+    org_id = data["id"]
+
+    global refill_test_oid
+    refill_test_oid = org_id
+
+    r = requests.get(f"{API_PREFIX}/orgs/{org_id}", headers=admin_auth_headers)
+    assert r.status_code == 200
+    org = r.json()
+
+    assert org["subscription"]["futureCancelDate"] == future_cancel_date
+    assert org["subscription"]["renewalDate"] == renewal_date
+    assert org["quotas"]["planExecMinutes"] == 300
+    assert org["planExecSecondsAvailable"] == 18_000
+
+
+def test_refill_subscription_not_found(admin_auth_headers):
+    """Refill with a non-existent subscription ID returns 404."""
+    r = requests.post(
+        f"{API_PREFIX}/subscriptions/refill",
+        headers=admin_auth_headers,
+        json={
+            "subId": "nonexistent-sub-12345",
+            "minutes": 500,
+            "renewalDate": "2027-07-01T00:00:00Z",
+        },
+    )
+
+    assert r.status_code == 404
+    assert r.json()["detail"] == "org_for_subscription_not_found"
+
+
+def test_refill_plan_minutes(admin_auth_headers):
+    """Refill plan execution minutes on a renewal, verifying pool reset,
+    renewalDate update, quota update recording, and refill event logging."""
+    renewal_date = "2027-06-15T00:00:00Z"
+    r = requests.post(
+        f"{API_PREFIX}/subscriptions/refill",
+        headers=admin_auth_headers,
+        json={
+            "subId": "refill-test-1",
+            "minutes": 500,
+            "renewalDate": renewal_date,
+        },
+    )
+
+    assert r.status_code == 200
+    assert r.json() == {"updated": True}
+
+    # Verify org state after refill
+    r = requests.get(f"{API_PREFIX}/orgs/{refill_test_oid}", headers=admin_auth_headers)
+    assert r.status_code == 200
+    org = r.json()
+
+    assert org["quotas"]["planExecMinutes"] == 500
+    assert org["planExecSecondsAvailable"] == 30000
+    assert org["subscription"]["renewalDate"] == renewal_date
+
+    # Quota update recorded with planExecMinutes
+    quota_updates = org["quotaUpdates"]
+    last_update = quota_updates[-1]
+    assert last_update["update"]["planExecMinutes"] == 500
+
+    # Refill event in subscription events log
+    r = requests.get(
+        f"{API_PREFIX}/subscriptions/events?subId=refill-test-1&type=refill",
+        headers=admin_auth_headers,
+    )
+    assert r.status_code == 200
+    data = r.json()
+    assert data["total"] == 1
+    event = data["items"][0]
+    assert event["type"] == "refill"
+    assert event["subId"] == "refill-test-1"
+    assert event["oid"] == refill_test_oid
+    assert event["minutes"] == 500
+    assert event["renewalDate"] == renewal_date

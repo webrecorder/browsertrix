@@ -31,12 +31,13 @@ const {
   ...org
 } = orgMock;
 
-export const subscription = {
+export const subscription: NonNullable<OrgData["subscription"]> = {
   subId: "storybook-subscription-id",
   planId: "starter",
   status: SubscriptionStatus.Active,
   futureCancelDate: addDays(7)(new Date()).toISOString(),
   readOnlyOnCancel: false,
+  billingInterval: { interval: "month", count: 1 },
 };
 
 export { orgMock, subscription as orgSubscriptionMock };

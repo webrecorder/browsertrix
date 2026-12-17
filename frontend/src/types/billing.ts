@@ -12,12 +12,20 @@ export enum SubscriptionStatus {
 }
 export const subscriptionStatusSchema = z.nativeEnum(SubscriptionStatus);
 
+export const billingIntervalSchema = z.object({
+  interval: z.enum(["day", "week", "month", "year"]),
+  count: z.number().int().positive(),
+});
+export type BillingInterval = z.infer<typeof billingIntervalSchema>;
+
 export const subscriptionSchema = z.object({
   status: subscriptionStatusSchema,
   planId: z.string(),
   readOnlyOnCancel: z.boolean(),
   futureCancelDate: apiDateSchema.nullable(),
+  renewalDate: apiDateSchema.nullable().optional(),
   subId: z.string(),
+  billingInterval: billingIntervalSchema,
 });
 export type Subscription = z.infer<typeof subscriptionSchema>;
 

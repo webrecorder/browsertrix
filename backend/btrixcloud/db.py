@@ -39,7 +39,7 @@ else:
     ) = object
 
 
-CURR_DB_VERSION = "0060"
+CURR_DB_VERSION = "0061"
 
 MIN_DB_VERSION = 7.0
 
