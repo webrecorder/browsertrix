@@ -33,7 +33,7 @@ spec:
       # root-only token instead of the world-readable auto-injected one.
       automountServiceAccountToken: false
       restartPolicy: Never
-      priorityClassName: bg-job
+      priorityClassName: {{ priority_class_name }}
 
       volumes:
         - name: ops-configs

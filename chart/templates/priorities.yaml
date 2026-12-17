@@ -25,6 +25,16 @@ description: "Priority for QA crawl instance #{{ . }}"
 
 {{- end }}
 
+# Priority Above Autoscaling Cutoff for User-Trigger Background Jobs
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: bg-job-high-pri
+value: -5
+globalDefault: false
+description: "Priority for high priority user-triggered background jobs"
+
 # Lower Priority for Background Jobs
 ---
 apiVersion: scheduling.k8s.io/v1
