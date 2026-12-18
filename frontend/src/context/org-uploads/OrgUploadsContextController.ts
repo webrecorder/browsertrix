@@ -164,6 +164,8 @@ export class OrgUploadsContextController implements ReactiveController {
           icon: "exclamation-octagon",
           id: "file-upload-status",
         });
+
+        this.remove(uploadId);
       }
     }
 
