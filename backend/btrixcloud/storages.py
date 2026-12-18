@@ -28,7 +28,10 @@ from types_aiobotocore_s3 import S3Client as AIOS3Client
 from types_aiobotocore_s3.type_defs import CompletedPartTypeDef
 
 from .models import (
+    MAX_UPLOAD_PART_SIZE,
     PRESIGN_DURATION_SECONDS,
+    S3_MAX_UPLOAD_PARTS,
+    UPLOAD_PART_SIZE_STEP,
     AddedResponseName,
     BaseFile,
     CrawlFile,
@@ -56,6 +59,25 @@ else:
 logger: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
 CHUNK_SIZE = 1024 * 256
+
+
+def get_upload_part_size(part_number: int, min_size: int) -> int:
+    """get size of a multipart upload part"""
+    size = min_size * 2 ** ((part_number - 1) // UPLOAD_PART_SIZE_STEP)
+    return min(size, max(min_size, MAX_UPLOAD_PART_SIZE))
+
+
+def get_max_upload_size(min_size: int) -> int:
+    """get largest file size do_upload_multipart can upload"""
+    max_size = max(min_size, MAX_UPLOAD_PART_SIZE)
+    # number of full steps whose part size is below max_size
+    steps = min(
+        ((max_size - 1) // min_size).bit_length(),
+        S3_MAX_UPLOAD_PARTS // UPLOAD_PART_SIZE_STEP,
+    )
+    growing = UPLOAD_PART_SIZE_STEP * min_size * (2**steps - 1)
+    remaining = S3_MAX_UPLOAD_PARTS - steps * UPLOAD_PART_SIZE_STEP
+    return growing + remaining * get_upload_part_size(S3_MAX_UPLOAD_PARTS, min_size)
 
 
 # ============================================================================
@@ -432,20 +454,15 @@ class StorageOps:
         """do upload to specified key using multipart chunking"""
         s3storage = self.get_org_primary_storage(org)
 
-        async def get_next_chunk(file_, min_size) -> bytes:
-            total = 0
-            bufs = []
+        async def get_next_chunk(file_, part_size) -> bytearray:
+            buf = bytearray()
 
             async for chunk in file_:
-                bufs.append(chunk)
-                total += len(chunk)
-
-                if total >= min_size:
+                buf.extend(chunk)
+                if len(buf) >= part_size:
                     break
 
-            if len(bufs) == 1:
-                return bufs[0]
-            return b"".join(bufs)
+            return buf
 
         async with self.get_s3_client(s3storage) as (client, bucket, key):
             key += filename
@@ -465,7 +482,11 @@ class StorageOps:
 
             try:
                 while True:
-                    chunk = await get_next_chunk(file_, min_size)
+                    part_size = get_upload_part_size(part_number, min_size)
+                    chunk = await get_next_chunk(file_, part_size)
+                    # file ended on a part boundary; an empty file still needs one part
+                    if not chunk and parts:
+                        break
 
                     resp = await client.upload_part(
                         Bucket=bucket,
@@ -475,11 +496,14 @@ class StorageOps:
                         Key=key,
                     )
 
+                    chunk_len = len(chunk)
+                    del chunk
+
                     mp_logger.debug(
                         "multipart_part_added",
                         part_number=part_number,
-                        chunk_size=len(chunk),
-                        unstructured_message=f"part added: {part_number} {len(chunk)} {upload_id}",
+                        chunk_size=chunk_len,
+                        unstructured_message=f"part added: {part_number} {chunk_len} {upload_id}",
                     )
 
                     part: CompletedPartTypeDef = {
@@ -491,7 +515,7 @@ class StorageOps:
 
                     part_number += 1
 
-                    if len(chunk) < min_size:
+                    if chunk_len < part_size:
                         break
 
                 await client.complete_multipart_upload(

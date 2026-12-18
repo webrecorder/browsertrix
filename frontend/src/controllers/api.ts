@@ -130,14 +130,15 @@ export class APIController implements ReactiveController {
             );
           }
           if (xhr.status >= 401) {
-            reject(
-              new APIError(
-                this.handleError(
-                  xhr.status,
-                  xhr.responseType === "json" && xhr.response,
-                ),
-              ),
-            );
+            let errorDetail;
+            try {
+              errorDetail = (
+                JSON.parse(xhr.response as string) as { detail?: unknown }
+              ).detail;
+            } catch {
+              /* empty */
+            }
+            reject(new APIError(this.handleError(xhr.status, errorDetail)));
           }
         });
         xhr.addEventListener("error", () => {

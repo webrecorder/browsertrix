@@ -15,6 +15,8 @@ import type {
 
 import type { BtrixElement } from "@/classes/BtrixElement";
 import { AbortReason } from "@/controllers/api";
+import { APIErrorDetail } from "@/types/api";
+import { isApiError } from "@/utils/api";
 
 /**
  * Provides data on org uploads to subscribed descendents of a component.
@@ -140,7 +142,12 @@ export class OrgUploadsContextController implements ReactiveController {
       } else {
         let message = msg("Sorry, couldn't upload file at this time.");
         console.debug(err);
-        if (err === AbortReason.QuotaReached) {
+        if (
+          isApiError(err) &&
+          err.errorCode === APIErrorDetail.UploadTooLarge
+        ) {
+          message = msg("This file is too large to upload.");
+        } else if (err === AbortReason.QuotaReached) {
           message = msg(
             "Your org does not have enough storage to upload this file.",
           );
@@ -157,6 +164,8 @@ export class OrgUploadsContextController implements ReactiveController {
           icon: "exclamation-octagon",
           id: "file-upload-status",
         });
+
+        this.remove(uploadId);
       }
     }
 
