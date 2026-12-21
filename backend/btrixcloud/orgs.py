@@ -1783,7 +1783,7 @@ class OrgOps(BaseOrgs):
             await self.base_crawl_ops.delete_crawls_all_types(
                 delete_list=DeleteCrawlList(crawl_ids=item_ids),
                 org=org,
-                skip_per_file_replica_deletion=True,
+                deleting_org_skip_updates=True,
             )
 
             items = await cursor.to_list(length=DEL_ITEMS)

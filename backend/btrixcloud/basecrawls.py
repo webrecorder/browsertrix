@@ -444,14 +444,14 @@ class BaseCrawlOps:
 
         return BaseCrawl.from_dict(res)
 
-    # pylint: disable=too-many-statements
+    # pylint: disable=too-many-statements, too-many-nested-blocks
     async def delete_crawls(
         self,
         org: Organization,
         delete_list: DeleteCrawlList,
         type_: TYPE_CRAWL_TYPES,
         user: User | None = None,
-        skip_per_file_replica_deletion: bool = False,
+        deleting_org_skip_updates: bool = False,
     ) -> tuple[int, dict[UUID, dict[str, int]], list[str], bool]:
         """Delete a list of crawls by id for given org"""
         cids_to_update: dict[UUID, dict[str, int]] = {}
@@ -476,7 +476,7 @@ class BaseCrawlOps:
 
                 # Delete crawl files
                 crawl_size, file_failures = await self._delete_crawl_files(
-                    crawl, org, skip_per_file_replica_deletion
+                    crawl, org, skip_per_file_replica_deletion=deleting_org_skip_updates
                 )
                 size += crawl_size
 
@@ -494,27 +494,28 @@ class BaseCrawlOps:
                 await self.crawl_log_ops.delete_crawl_logs(crawl_id, org.id)
 
                 # Prepare collection and workflow updates
-                if crawl.collectionIds:
-                    for coll_id in crawl.collectionIds:
-                        if coll_id in colls_to_update:
-                            colls_to_update[coll_id].append(crawl_id)
-                        else:
-                            colls_to_update[coll_id] = [crawl_id]
+                if not deleting_org_skip_updates:
+                    if crawl.collectionIds:
+                        for coll_id in crawl.collectionIds:
+                            if coll_id in colls_to_update:
+                                colls_to_update[coll_id].append(crawl_id)
+                            else:
+                                colls_to_update[coll_id] = [crawl_id]
 
-                cid = crawl.cid
-                successful = crawl.state in SUCCESSFUL_STATES
-                if cid:
-                    if cids_to_update.get(cid):
-                        cids_to_update[cid]["inc"] += 1
-                        cids_to_update[cid]["size"] += crawl_size
-                        if successful:
-                            cids_to_update[cid]["successful"] += 1
-                    else:
-                        cids_to_update[cid] = {
-                            "inc": 1,
-                            "size": crawl_size,
-                            "successful": 1 if successful else 0,
-                        }
+                    cid = crawl.cid
+                    successful = crawl.state in SUCCESSFUL_STATES
+                    if cid:
+                        if cids_to_update.get(cid):
+                            cids_to_update[cid]["inc"] += 1
+                            cids_to_update[cid]["size"] += crawl_size
+                            if successful:
+                                cids_to_update[cid]["successful"] += 1
+                        else:
+                            cids_to_update[cid] = {
+                                "inc": 1,
+                                "size": crawl_size,
+                                "successful": 1 if successful else 0,
+                            }
 
                 # Now that everything else associated with this crawl is deleted,
                 # we're safe to include it in the crawls mdb delete_many
@@ -553,10 +554,13 @@ class BaseCrawlOps:
         res = await self.crawls.delete_many(query)
 
         # Make associated post-deletion updates
-        await self.orgs.inc_org_bytes_stored(org.id, -size, type_)
-        await self.orgs.set_last_crawl_finished(org.id)
-        for coll_id, coll_crawl_ids in colls_to_update.items():
-            await self.colls.update_collection_post_remove(coll_id, coll_crawl_ids, org)
+        if not deleting_org_skip_updates:
+            await self.orgs.inc_org_bytes_stored(org.id, -size, type_)
+            await self.orgs.set_last_crawl_finished(org.id)
+            for coll_id, coll_crawl_ids in colls_to_update.items():
+                await self.colls.update_collection_post_remove(
+                    coll_id, coll_crawl_ids, org
+                )
 
         return res.deleted_count, cids_to_update, failure_crawl_ids, quota_reached
 
@@ -1078,7 +1082,7 @@ class BaseCrawlOps:
         delete_list: DeleteCrawlList,
         org: Organization,
         user: User | None = None,
-        skip_per_file_replica_deletion: bool = False,
+        deleting_org_skip_updates: bool = False,
     ) -> DeletedResponseQuota:
         """Delete uploaded crawls"""
         crawls: list[str] = []
@@ -1108,25 +1112,26 @@ class BaseCrawlOps:
         if crawls:
             crawl_delete_list = DeleteCrawlList(crawl_ids=crawls)
             deleted, cids_to_update, failures, quota_reached = await self.delete_crawls(
-                org, crawl_delete_list, "crawl", user, skip_per_file_replica_deletion
+                org, crawl_delete_list, "crawl", user, deleting_org_skip_updates
             )
             deleted_count += deleted
 
             if failures:
                 failure_crawl_ids.extend(failures)
 
-            for cid, cid_dict in cids_to_update.items():
-                cid_size = cid_dict["size"]
-                cid_inc = cid_dict["inc"]
-                cid_successful = cid_dict["successful"]
-                await self.crawl_configs.stats_recompute_last(
-                    cid, -cid_size, -cid_inc, -cid_successful
-                )
+            if not deleting_org_skip_updates:
+                for cid, cid_dict in cids_to_update.items():
+                    cid_size = cid_dict["size"]
+                    cid_inc = cid_dict["inc"]
+                    cid_successful = cid_dict["successful"]
+                    await self.crawl_configs.stats_recompute_last(
+                        cid, -cid_size, -cid_inc, -cid_successful
+                    )
 
         if uploads:
             upload_delete_list = DeleteCrawlList(crawl_ids=uploads)
             deleted, _, failures, quota_reached = await self.delete_crawls(
-                org, upload_delete_list, "upload", user, skip_per_file_replica_deletion
+                org, upload_delete_list, "upload", user, deleting_org_skip_updates
             )
             deleted_count += deleted
 
