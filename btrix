@@ -2,8 +2,6 @@
 
 # ./btrix: Browsertrix dev environment utility
 #
-# Test commands require installing pytest first, e.g.:
-# python3 -m pip install pytest
 #
 # Usage:
 #
@@ -14,19 +12,17 @@
 # $ ./btrix bootstrap
 # Build frontend and backend and upgrade
 # Optional args:
-#   -microk8s: Preface kubectl/helm commands with microk8s
+#   -test: Bootstrap with chart/test/test.yaml instead of local config
 #   -wait: Wait until pods are ready
 #
 # $ ./btrix reset
 # Uninstall, delete data, then bootstrap
 # Optional args:
-#   -microk8s: Preface kubectl/helm commands with microk8s
+#   -test: Bootstrap with chart/test/test.yaml instead of local config
 #   -wait: Wait until pods are ready
 #
 # $ ./btrix down
 # Uninstall and delete data
-# Optional args:
-#   -microk8s: Preface kubectl/helm commands with microk8s
 #
 # $ ./btrix test
 # Run backend tests
@@ -53,21 +49,16 @@ bootstrap(){
     helm upgrade --install -f ./chart/values.yaml -f ./chart/local.yaml btrix ./chart
 }
 
-bootstrapMicrok8s(){
+bootstrapTest(){
     buildImages
 
     echo "Installing..."
-    microk8s helm3 upgrade --install -f ./chart/values.yaml -f ./chart/local.yaml btrix ./chart
+    helm upgrade --install -f ./chart/values.yaml -f ./chart/test/test.yaml btrix ./chart
 }
 
 waitUntilReady(){
     echo "Waiting until ready..."
     kubectl wait --for=condition=ready pod --all --timeout=300s
-}
-
-waitUntilReadyMicrok8s(){
-    echo "Waiting until ready..."
-    microk8s kubectl wait --for=condition=ready pod --all --timeout=300s
 }
 
 reset(){
@@ -83,31 +74,24 @@ reset(){
     kubectl delete cronjob -n crawlers --all
     kubectl delete cronjob --all
     kubectl delete configmap -n crawlers -l btrix.crawlconfig
-}
-
-resetMicrok8s(){
-    echo "Stopping all crawls & profile browsers"
-    microk8s kubectl delete cjs -n crawlers --all
-    microk8s kubectl delete pjs -n crawlers --all
-
-    echo "Uninstalling..."
-    microk8s helm uninstall btrix
-
-    echo "Deleting data..."
-    microk8s kubectl delete pvc --all
-    microk8s kubectl delete cronjob -n crawlers --all
-    microk8s kubectl delete cronjob --all
-    microk8s kubectl delete configmap -n crawlers -l btrix.crawlconfig
+    kubectl delete job -n crawlers --all
+    kubectl delete job --all
 }
 
 runTests(){
     echo "Running backend tests..."
-    python3 -m pytest backend/test/test_*.py
+    cd backend/
+    uv sync --group test
+    uv run pytest -vv test/test_*.py
+    cd ..
 }
 
 runNightlyTests(){
     echo "Running nightly backend tests..."
-    python3 -m pytest backend/test_nightly/test_*.py
+    cd backend/
+    uv sync --group test
+    uv run pytest -vv test_nightly/test_*.py
+    cd ..
 }
 
 setupLocalConfig(){
@@ -122,7 +106,7 @@ setupLocalConfig(){
 }
 
 CONTEXT=$(cat ~/.kube/config | grep "current-context:" | sed "s/current-context: //")
-MICROK8S="-microk8s"
+TEST="-test"
 WAIT="-wait"
 
 if [ $CONTEXT != "docker-desktop" ]; then
@@ -140,6 +124,7 @@ if [ ! -f ./chart/local.yaml ]; then
 fi
 
 # bootstrap: build frontend and backend, upgrade and wait until ready
+# (use test chart if -test flag passed, otherwise local chart)
 if [[ $1 = "bootstrap" ]]; then
 
     echo "Current context: $CONTEXT"
@@ -151,23 +136,20 @@ if [[ $1 = "bootstrap" ]]; then
         exit 1
     fi
 
-    if [[ $2 = "$MICROK8S" || $3 = "$MICROK8S" ]] ; then
-        bootstrapMicrok8s
+    if [[ $2 = "$TEST" || $3 = "$TEST" ]]; then
+        bootstrapTest
     else
         bootstrap
     fi
 
     
     if [[ $2 = "$WAIT" || $3 = "$WAIT" ]]; then
-        if [[ $2 = "$MICROK8S" || $3 = "$MICROK8S" ]] ; then
-            waitUntilReadyMicrok8s
-        else
-            waitUntilReady
-        fi
+        waitUntilReady
     fi
 fi
 
 # reset: uninstall, delete data, then bootstrap
+# (use test chart if -test flag passed, otherwise local chart)
 if [[ $1 = "reset" ]]; then
     
     echo "Current context: $CONTEXT"
@@ -179,20 +161,16 @@ if [[ $1 = "reset" ]]; then
         exit 1
     fi
 
-    if [[ $2 = "$MICROK8S" || $3 = "$MICROK8S" ]] ; then
-        resetMicrok8s
-        bootstrapMicrok8s
+    reset
+
+    if [[ $2 = "$TEST" || $3 = "$TEST" ]] ; then
+        bootstrapTest
     else
-        reset
         bootstrap
     fi
 
     if [[ $2 = "$WAIT" || $3 = "$WAIT" ]] ; then
-        if [[ $2 = "$MICROK8S" || $3 = "$MICROK8S" ]] ; then
-            waitUntilReadyMicrok8s
-        else
-            waitUntilReady
-        fi
+        waitUntilReady
     fi
 fi
 
@@ -208,11 +186,7 @@ fi
 
 # down: stop and uninstall browsertrix
 if [[ $1 = "down" ]]; then
-    if [[ $2 = "$MICROK8S" ]] ; then
-        resetMicrok8s
-    else
-        reset
-    fi
+    reset
 fi
 
 echo "Done"
