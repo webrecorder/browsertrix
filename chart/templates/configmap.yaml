@@ -48,7 +48,7 @@ data:
 
   DEFAULT_CRAWLER_IMAGE_PULL_POLICY: "{{ .Values.crawler_pull_policy }}"
 
-  MAX_PAGES_PER_CRAWL: "{{ .Values.max_pages_per_crawl | default 0 }}"
+  MAX_PAGES_PER_CRAWL: "{{ .Values.max_pages_per_crawl | default 0 | int64 }}"
 
   CRAWL_QUEUE_LIMIT_SCALE: "{{ .Values.crawl_queue_limit_scale | default 0 }}"
 
@@ -65,7 +65,7 @@ data:
   MAX_CRAWL_SCALE: "{{ .Values.max_crawl_scale | default 3 }}"
   MAX_BROWSER_WINDOWS: "{{ .Values.max_browser_windows | default 8 }}"
 
-  MAX_WACZ_FILE_SIZE_BYTES: "{{ .Values.max_wacz_file_size_bytes | default 50000000000000 }}"
+  MAX_WACZ_FILE_SIZE_BYTES: "{{ .Values.max_wacz_file_size_bytes | default 50000000000000 | int64 }}"
 
   MAX_CONCURRENT_SPLITS: "{{ .Values.max_concurrent_splits | default 4 }}"
 
@@ -154,7 +154,7 @@ metadata:
   namespace: {{ .Values.crawler_namespace }}
 
 data:
-  {{- define "btrix.crawler_args" }} --sizeLimit {{ .Values.crawler_session_size_limit_bytes }} --timeLimit {{ .Values.crawler_session_time_limit_seconds }} --maxPageLimit {{ .Values.max_pages_per_crawl | default 0 }} --healthCheckPort {{ .Values.crawler_liveness_port }} --diskUtilization {{ .Values.disk_utilization_threshold }} --logging {{ .Values.crawler_logging_opts }} --text {{ .Values.crawler_extract_full_text }} --rateLimitInterruptCount {{ .Values.rate_limit_threshold }} --generateWACZ --collection thecrawl --screencastPort 9037 --logErrorsToRedis --logBehaviorsToRedis --writePagesToRedis --restartsOnError --headless --screenshot view,thumbnail --saveState never {{ .Values.crawler_extra_args }} {{- end }}
+  {{- define "btrix.crawler_args" }} --sizeLimit {{ .Values.crawler_session_size_limit_bytes }} --timeLimit {{ .Values.crawler_session_time_limit_seconds }} --maxPageLimit {{ .Values.max_pages_per_crawl | default 0 | int64 }} --healthCheckPort {{ .Values.crawler_liveness_port }} --diskUtilization {{ .Values.disk_utilization_threshold }} --logging {{ .Values.crawler_logging_opts }} --text {{ .Values.crawler_extract_full_text }} --rateLimitInterruptCount {{ .Values.rate_limit_threshold }} --generateWACZ --collection thecrawl --screencastPort 9037 --logErrorsToRedis --logBehaviorsToRedis --writePagesToRedis --restartsOnError --headless --screenshot view,thumbnail --saveState never {{ .Values.crawler_extra_args }} {{- end }}
 
   CRAWL_ARGS: {{ include "btrix.crawler_args" . | trim | quote }}
 
