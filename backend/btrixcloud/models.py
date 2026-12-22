@@ -967,7 +967,7 @@ class BaseCrawl(CoreCrawlable, BaseMongoModel):
 
     description: str | None = ""
 
-    tags: list[str] | None = []
+    tags: list[Tag] | None = []
 
     collectionIds: list[UUID] | None = []
 
@@ -1030,7 +1030,7 @@ class CrawlOut(BaseMongoModel):
     # computed only if dependencies are looked up
     fileSizeWithDeps: int | None = None
 
-    tags: list[str] | None = []
+    tags: list[Tag] | None = []
 
     dedupeCollId: UUID | None = None
     collectionIds: list[UUID] | None = []
@@ -1820,7 +1820,7 @@ class Collection(BaseMongoModel):
     dateLatest: datetime | None = None
 
     # Sorted by count, descending
-    tags: list[str] | None = []
+    tags: list[Tag] | None = []
 
     access: CollAccessType = CollAccessType.PRIVATE
 
@@ -1888,7 +1888,7 @@ class CollOut(BaseMongoModel):
     dateLatest: datetime | None = None
 
     # Sorted by count, descending
-    tags: list[str] | None = []
+    tags: list[Tag] | None = []
 
     access: CollAccessType = CollAccessType.PRIVATE
 
@@ -3032,7 +3032,7 @@ class Profile(BaseMongoModel):
 
     inUse: bool = False
 
-    tags: list[str] | None = []
+    tags: list[Tag] | None = []
 
 
 # ============================================================================

@@ -28,6 +28,7 @@ from .models import (
     FilePreparer,
     Organization,
     PaginatedCrawlOutResponse,
+    Tag,
     TagsResponse,
     UpdatedResponse,
     UpdateUpload,
@@ -749,6 +750,18 @@ class UploadOps(BaseCrawlOps):
             deleted=True, storageQuotaReached=quota_reached, failures=failures
         )
 
+    def prepare_tags(self, tags: list[Tag] | None) -> list[Tag]:
+        """Parse and unquote tags passed to upload PUT endpoint"""
+        parsed_tags = []
+        # Support comma-separated string for backwards compatibility
+        if tags and len(tags) == 1:
+            tags_str = tags[0]
+            parsed_tags = unquote(tags_str).split(",")
+        elif tags:
+            for tag in tags:
+                parsed_tags.append(unquote(tag))
+        return parsed_tags
+
 
 # ============================================================================
 class UploadFileReader(BufferedReader):
@@ -785,7 +798,7 @@ def init_uploads_api(app, user_dep: Callable[[str], AsyncGenerator[User, None]],
         name: str = "",
         description: str = "",
         collections: str | None = "",
-        tags: str | None = "",
+        tags: list[Tag] | None = None,
         org: Organization = Depends(org_crawl_dep),
         user: User = Depends(user_dep),
     ) -> dict[str, Any]:
@@ -795,9 +808,7 @@ def init_uploads_api(app, user_dep: Callable[[str], AsyncGenerator[User, None]],
         if collections:
             colls_list = unquote(collections).split(",")
 
-        tags_list = []
-        if tags:
-            tags_list = unquote(tags).split(",")
+        tags_list = ops.prepare_tags(tags)
 
         return await ops.upload_formdata(
             uploads, name, description, colls_list, tags_list, org, user
@@ -814,7 +825,7 @@ def init_uploads_api(app, user_dep: Callable[[str], AsyncGenerator[User, None]],
         name: str = "",
         description: str = "",
         collections: str | None = "",
-        tags: str | None = "",
+        tags: list[Tag] | None = None,
         replaceId: str | None = "",
         org: Organization = Depends(org_crawl_dep),
         user: User = Depends(user_dep),
@@ -825,9 +836,7 @@ def init_uploads_api(app, user_dep: Callable[[str], AsyncGenerator[User, None]],
         if collections:
             colls_list = unquote(collections).split(",")
 
-        tags_list = []
-        if tags:
-            tags_list = unquote(tags).split(",")
+        tags_list = ops.prepare_tags(tags)
 
         return await ops.upload_stream(
             request.stream(),
